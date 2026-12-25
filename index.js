@@ -26,10 +26,11 @@ import {
 const server = new McpServer({
   name: 'uptybots',
   title: 'UptyBots',
-  version: '1.3.2',
+  version: '1.3.3',
 });
 
-// Behaviour hints. openWorldHint is true throughout: every tool reaches the
+// Behaviour hints; each tool adds its own title, because some clients read the
+// display name only from annotations.title. openWorldHint is true throughout: every tool reaches the
 // UptyBots API rather than a closed local dataset.
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const CREATE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
@@ -102,7 +103,7 @@ server.registerTool(
       + 'Start here when the request names a monitor by name rather than by id, and when '
       + 'asked what is broken - filtering by status "down" answers that in one call. '
       + 'Returns an empty list rather than an error when nothing matches.',
-    annotations: READ_ONLY,
+    annotations: { title: 'List monitors', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: {
       type: z.enum(['PING', 'HTTP', 'API', 'SSL', 'DOMAIN', 'PORT']).optional()
@@ -130,7 +131,7 @@ server.registerTool(
       + 'protocol for PORT, certificate or registration expiry date for SSL and DOMAIN. '
       + 'Use it after list_monitors when the answer depends on how the check is configured, '
       + 'for instance whether a timeout is too tight or which port is actually being watched.',
-    annotations: READ_ONLY,
+    annotations: { title: 'Get one monitor', ...READ_ONLY },
     outputSchema: monitorObject,
     inputSchema: { id: monitorId },
   },
@@ -152,7 +153,7 @@ server.registerTool(
       + 'anything a browser would open. Choose create_api_monitor instead when the response '
       + 'body matters as well as the status code. Checks run from probes in several countries. '
       + 'Call list_monitors first so you do not create a duplicate of an existing url.',
-    annotations: CREATE,
+    annotations: { title: 'Create HTTP monitor', ...CREATE },
     outputSchema: monitorObject,
     inputSchema: {
       name: monitorName,
@@ -183,7 +184,7 @@ server.registerTool(
       + 'that the host answered. Use it for health endpoints, webhooks and any API whose '
       + 'failure would be invisible to a plain page check. For an ordinary web page, '
       + 'create_http_monitor is lighter and enough.',
-    annotations: CREATE,
+    annotations: { title: 'Create API monitor', ...CREATE },
     outputSchema: monitorObject,
     inputSchema: {
       name: monitorName,
@@ -215,7 +216,7 @@ server.registerTool(
       + 'anything with no web service on top. It says nothing about whether a site or service '
       + 'on that host is working - a box can ping perfectly while its web server is down. '
       + 'Some hosting providers block ICMP, in which case the monitor will read as down.',
-    annotations: CREATE,
+    annotations: { title: 'Create ping monitor', ...CREATE },
     outputSchema: monitorObject,
     inputSchema: {
       name: monitorName,
@@ -245,7 +246,7 @@ server.registerTool(
       + 'anything else that speaks its own protocol rather than HTTP - Minecraft, Rust, CS2, '
       + 'FiveM, Postgres, Redis, SMTP. The port must be given as part of the url. '
       + 'Set protocol to UDP for game servers; most of them do not answer on TCP at all.',
-    annotations: CREATE,
+    annotations: { title: 'Create port monitor', ...CREATE },
     outputSchema: monitorObject,
     inputSchema: {
       name: monitorName,
@@ -280,7 +281,7 @@ server.registerTool(
       + 'being reachable - pair it with create_http_monitor when you want both. Note that '
       + 'such a monitor carries two independent states, one for reachability and one for '
       + 'expiry, so a certificate can be days from expiring while the check still reads up.',
-    annotations: CREATE,
+    annotations: { title: 'Create SSL certificate monitor', ...CREATE },
     outputSchema: monitorObject,
     inputSchema: {
       name: monitorName,
@@ -308,7 +309,7 @@ server.registerTool(
       + 'perfectly right up to the day the domain expires. Distinct from create_ssl_monitor, '
       + 'which watches the certificate rather than the registration; the two expire on '
       + 'different dates and both are worth watching.',
-    annotations: CREATE,
+    annotations: { title: 'Create domain expiry monitor', ...CREATE },
     outputSchema: monitorObject,
     inputSchema: {
       name: monitorName,
@@ -335,7 +336,7 @@ server.registerTool(
       + 'survive, and resume_monitor puts it back to work. Use this around planned '
       + 'maintenance so the downtime does not land in the uptime figures or fire alerts. '
       + 'A paused monitor reports neither up nor down, so it is easy to forget one is off.',
-    annotations: MUTATE,
+    annotations: { title: 'Pause monitor', ...MUTATE },
     outputSchema: monitorObject,
     inputSchema: { id: z.number().int().positive().describe('Monitor id to pause, as returned by list_monitors.') },
   },
@@ -356,7 +357,7 @@ server.registerTool(
       + 'before. The first check runs immediately rather than after the usual interval, so '
       + 'the current state is known within moments. Safe to call on a monitor that is '
       + 'already running.',
-    annotations: MUTATE,
+    annotations: { title: 'Resume monitor', ...MUTATE },
     outputSchema: monitorObject,
     inputSchema: { id: z.number().int().positive().describe('Monitor id to resume, as returned by list_monitors.') },
   },
@@ -377,7 +378,7 @@ server.registerTool(
       + 'incidents and statistics. This cannot be undone and there is no trash to restore '
       + 'from. Confirm with the user before calling it, and prefer pause_monitor whenever '
       + 'the intent is only to stop the checking for a while.',
-    annotations: DESTRUCTIVE,
+    annotations: { title: 'Delete monitor', ...DESTRUCTIVE },
     outputSchema: deletedOutput,
     inputSchema: { id: z.number().int().positive().describe('Monitor id to delete, as returned by list_monitors. Deletion is irreversible.') },
   },
@@ -400,7 +401,7 @@ server.registerTool(
       + 'text, and which probe saw it. This is the tool for "what happened" and "how often '
       + 'does this break". For the shape of response times around an outage, follow up with '
       + 'get_stats_hourly.',
-    annotations: READ_ONLY,
+    annotations: { title: 'Get incidents', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: { monitorId, page },
   },
@@ -422,7 +423,7 @@ server.registerTool(
       + 'service degrades before it fails, whether outages cluster at a particular time of '
       + 'day, or how long a single incident really lasted. Best over hours or days; for '
       + 'weeks and months use get_stats_daily instead, which returns far fewer rows.',
-    annotations: READ_ONLY,
+    annotations: { title: 'Get hourly statistics', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: { monitorId, dateFrom, dateTo, page },
   },
@@ -443,7 +444,7 @@ server.registerTool(
       + 'max, average and p95. This is the tool for reports and trends over weeks or months, '
       + 'and for comparing one monitor against another over the same window. When a single '
       + 'day looks wrong, zoom into it with get_stats_hourly.',
-    annotations: READ_ONLY,
+    annotations: { title: 'Get daily statistics', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: { monitorId, dateFrom, dateTo, page },
   },
@@ -465,7 +466,7 @@ server.registerTool(
       + 'actually told about this outage" and to find a channel that is silently failing - '
       + 'a monitor can be detecting downtime correctly while its webhook has been rejecting '
       + 'every delivery. Covers the whole account, not one monitor.',
-    annotations: READ_ONLY,
+    annotations: { title: 'Get notification history', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: {
       channel: z.enum(['email', 'telegram', 'webhook', 'web']).optional()
