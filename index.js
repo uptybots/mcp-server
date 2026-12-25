@@ -26,7 +26,7 @@ import {
 const server = new McpServer({
   name: 'uptybots',
   title: 'UptyBots',
-  version: '1.3.1',
+  version: '1.3.2',
 });
 
 // Behaviour hints. openWorldHint is true throughout: every tool reaches the
@@ -61,7 +61,7 @@ const deletedOutput = {
 const monitorName = z.string().max(50)
   .describe('Label shown in the dashboard and in alerts, up to 50 characters. Something recognisable months later beats the bare hostname.');
 const frequency = z.number().int().min(1).max(1440).optional()
-  .describe('Check frequency in minutes (1-1440, default 5)');
+  .describe('Check frequency in minutes (1-1440, default 1)');
 const requestTimeout = z.number().int().min(1).max(60).optional()
   .describe('Request timeout in seconds (1-60, default 30)');
 const isActiveArg = z.boolean().optional()
