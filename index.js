@@ -24,9 +24,9 @@ import {
 // assistant switching between them silently changes behaviour. Edit one, edit
 // the other in the same change.
 const server = new McpServer({
-  name: 'uptybots',
+  name: 'UptyBots',
   title: 'UptyBots',
-  version: '1.3.3',
+  version: '1.3.4',
 });
 
 // Behaviour hints; each tool adds its own title, because some clients read the
@@ -100,8 +100,8 @@ server.registerTool(
     description: 'List the monitors on the account, newest first, 30 per page. '
       + 'Each entry carries the id needed by every other tool, plus name, url, type, '
       + 'current status, check frequency and the uptime percentage over the last 24 hours. '
-      + 'Start here when the request names a monitor by name rather than by id, and when '
-      + 'asked what is broken - filtering by status "down" answers that in one call. '
+      + 'Finds the id of a monitor known only by its name, and shows everything that is '
+      + 'broken in one call when filtered by status "down". '
       + 'Returns an empty list rather than an error when nothing matches.',
     annotations: { title: 'List monitors', ...READ_ONLY },
     outputSchema: collectionOutput,
@@ -129,7 +129,7 @@ server.registerTool(
     description: 'Read one monitor in full: its configuration, current status, and the '
       + 'type-specific detail the list view omits - expected status codes for HTTP, port and '
       + 'protocol for PORT, certificate or registration expiry date for SSL and DOMAIN. '
-      + 'Use it after list_monitors when the answer depends on how the check is configured, '
+      + 'Useful when the answer depends on how the check is configured, '
       + 'for instance whether a timeout is too tight or which port is actually being watched.',
     annotations: { title: 'Get one monitor', ...READ_ONLY },
     outputSchema: monitorObject,
@@ -150,14 +150,14 @@ server.registerTool(
     title: 'Create HTTP monitor',
     description: 'Watch a web page or endpoint over HTTP/HTTPS and treat an unexpected status '
       + 'code, a timeout or a connection failure as downtime. This is the right type for '
-      + 'anything a browser would open. Choose create_api_monitor instead when the response '
+      + 'anything a browser would open; create_api_monitor is the type for responses whose '
       + 'body matters as well as the status code. Checks run from probes in several countries. '
-      + 'Call list_monitors first so you do not create a duplicate of an existing url.',
+      + 'A url that is already monitored is accepted again and gets a second monitor.',
     annotations: { title: 'Create HTTP monitor', ...CREATE },
     outputSchema: monitorObject,
     inputSchema: {
       name: monitorName,
-      url: z.string().describe('Full URL including scheme, for example https://example.com/health. A bare hostname is not accepted here - use create_ping_monitor for that.'),
+      url: z.string().describe('Full URL including scheme, for example https://example.com/health. A bare hostname is not accepted here; create_ping_monitor takes one.'),
       frequency,
       requestTimeout,
       isActive: isActiveArg,
@@ -278,7 +278,7 @@ server.registerTool(
     title: 'Create SSL certificate monitor',
     description: 'Watch a TLS certificate: whether it is valid, who issued it, and how many '
       + 'days remain before it expires. This is about the certificate, not about the site '
-      + 'being reachable - pair it with create_http_monitor when you want both. Note that '
+      + 'being reachable, which is what create_http_monitor covers. Note that '
       + 'such a monitor carries two independent states, one for reachability and one for '
       + 'expiry, so a certificate can be days from expiring while the check still reads up.',
     annotations: { title: 'Create SSL certificate monitor', ...CREATE },
@@ -376,8 +376,7 @@ server.registerTool(
     title: 'Delete monitor',
     description: 'Permanently delete a monitor together with its entire check history, '
       + 'incidents and statistics. This cannot be undone and there is no trash to restore '
-      + 'from. Confirm with the user before calling it, and prefer pause_monitor whenever '
-      + 'the intent is only to stop the checking for a while.',
+      + 'from. pause_monitor, by contrast, only stops the checking and keeps all of it.',
     annotations: { title: 'Delete monitor', ...DESTRUCTIVE },
     outputSchema: deletedOutput,
     inputSchema: { id: z.number().int().positive().describe('Monitor id to delete, as returned by list_monitors. Deletion is irreversible.') },
@@ -399,8 +398,7 @@ server.registerTool(
     description: 'Read the downtime history of one monitor: when each outage began, when it '
       + 'ended, how long it lasted and what the failure actually was - HTTP status, error '
       + 'text, and which probe saw it. This is the tool for "what happened" and "how often '
-      + 'does this break". For the shape of response times around an outage, follow up with '
-      + 'get_stats_hourly.',
+      + 'does this break". Response times around an outage are in get_stats_hourly.',
     annotations: { title: 'Get incidents', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: { monitorId, page },
@@ -422,7 +420,7 @@ server.registerTool(
       + 'max, average and p95 per bucket. Use it to see the shape of a problem: whether a '
       + 'service degrades before it fails, whether outages cluster at a particular time of '
       + 'day, or how long a single incident really lasted. Best over hours or days; for '
-      + 'weeks and months use get_stats_daily instead, which returns far fewer rows.',
+      + 'weeks and months get_stats_daily returns far fewer rows.',
     annotations: { title: 'Get hourly statistics', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: { monitorId, dateFrom, dateTo, page },
@@ -443,7 +441,7 @@ server.registerTool(
     description: 'Response time and uptime for one monitor aggregated per day, with min, '
       + 'max, average and p95. This is the tool for reports and trends over weeks or months, '
       + 'and for comparing one monitor against another over the same window. When a single '
-      + 'day looks wrong, zoom into it with get_stats_hourly.',
+      + 'day looks wrong, get_stats_hourly has its detail.',
     annotations: { title: 'Get daily statistics', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: { monitorId, dateFrom, dateTo, page },
