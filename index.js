@@ -99,12 +99,13 @@ server.registerTool(
   'list_monitors',
   {
     title: 'List monitors',
-    description: 'List the monitors on the account, newest first, 30 per page. '
-      + 'Each entry carries the id needed by every other tool, plus name, url, type, '
-      + 'current status, check frequency and the uptime percentage over the last 24 hours. '
-      + 'Finds the id of a monitor known only by its name, and shows everything that is '
-      + 'broken in one call when filtered by status "down". '
-      + 'Returns an empty list rather than an error when nothing matches.',
+    description: 'List the monitors on the account, newest first, 30 per page. Each entry carries the id needed by '
+      + 'every other tool, plus name, url, type, current status, check frequency, the time of the next check '
+      + 'and the recent uptime percentage: over the last 24 hours, or over a week or a month for monitors '
+      + 'checked once an hour or less often (statsInfo.periodSince says which); SSL and DOMAIN monitors have '
+      + 'none. Finds the id of a monitor known only by its name, and shows everything that is broken in one '
+      + 'call when filtered by status "down". Returns an empty list rather than an error when nothing '
+      + 'matches.',
     annotations: { title: 'List monitors', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: {
@@ -428,11 +429,10 @@ server.registerTool(
   'get_incidents',
   {
     title: 'Get incidents',
-    description: 'Read the downtime history of one monitor, oldest first: when each outage began, when it '
-      + 'ended and what the failure actually was, as the error text with the HTTP status where '
-      + 'there was one. An outage without an end time is still going on. This is the tool for '
-      + '"what happened" and "how often does this break". Response times around an outage are in '
-      + 'get_stats_hourly.',
+    description: 'Read the downtime history of one monitor, oldest first, 1000 per page: when each outage began, when '
+      + 'it ended and what the failure actually was, as the error text with the HTTP status where there was '
+      + 'one. An outage without an end time is still going on. This is the tool for "what happened" and "how '
+      + 'often does this break". Response times around an outage are in get_stats_hourly.',
     annotations: { title: 'Get incidents', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: { monitorId, page },
@@ -450,13 +450,14 @@ server.registerTool(
   'get_stats_hourly',
   {
     title: 'Get hourly statistics',
-    description: 'Response time and uptime for one monitor broken down by hour: uptime in percent, '
-      + 'durationDown in seconds, and the average, minimum and maximum response time (time1_avg, '
-      + 'time1_min, time1_max), in milliseconds for HTTP and API and in microseconds for PING; '
-      + 'PORT has no times. Use it to see the shape of a problem: whether a service degrades '
-      + 'before it fails, whether outages cluster at a particular time of day, or how long a '
-      + 'single incident really lasted. The first row appears within an hour of the first check. '
-      + 'Best over hours or days; for weeks and months get_stats_daily returns far fewer rows.',
+    description: 'Response time and uptime for one monitor broken down by hour: uptime in percent, durationDown in '
+      + 'seconds, and the average, minimum and maximum response time (time1_avg, time1_min, time1_max), in '
+      + 'milliseconds for HTTP and API and in microseconds for PING; PORT has no times, SSL and DOMAIN '
+      + 'monitors have no rows at all. Use it to see the shape of a problem: whether a service degrades '
+      + 'before it fails, whether outages cluster at a particular time of day, or how long a single incident '
+      + 'really lasted. Rows come oldest first, 1000 per page, so set dateFrom to get the recent ones. The '
+      + 'first row appears within an hour of the first check. Best over hours or days; for weeks and months '
+      + 'get_stats_daily returns far fewer rows.',
     annotations: { title: 'Get hourly statistics', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: { monitorId, dateFrom, dateTo, page },
@@ -495,10 +496,13 @@ server.registerTool(
   'get_notifications',
   {
     title: 'Get notification history',
-    description: 'Read the alerts this account has sent, newest first, 10 per page, across email, '
-      + 'Telegram, webhook and the web interface: which monitor, what happened, when, and through '
-      + 'which channel. Use it to answer "was I actually told about this outage". Covers the '
-      + 'whole account, not one monitor.',
+    description: 'Read the alerts this account has sent, newest first, 10 per page, across email, Telegram, webhook '
+      + 'and the web interface: which monitor, what happened, when, and through which channel. '
+      + 'deliveryStatus says whether it got there: SENT, FAILED, SKIPPED (the email address is not '
+      + 'confirmed) or PENDING, and is empty where the result was not kept; status is the kind of event, not '
+      + 'the delivery. Use it to answer "was I actually told about this outage". A channel switched off for '
+      + 'the whole account leaves no entries, whatever channels the monitor itself has, and an alert deleted '
+      + 'in the dashboard is gone from here too. Covers the whole account, not one monitor.',
     annotations: { title: 'Get notification history', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: {
