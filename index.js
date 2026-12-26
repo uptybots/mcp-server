@@ -26,7 +26,7 @@ import {
 const server = new McpServer({
   name: 'UptyBots',
   title: 'UptyBots',
-  version: '1.3.4',
+  version: '1.3.5',
 });
 
 // Behaviour hints; each tool adds its own title, because some clients read the
@@ -46,7 +46,7 @@ const monitorObject = {
   name: z.string().optional(),
   url: z.string().optional(),
   type: z.enum(['PING', 'HTTP', 'API', 'SSL', 'DOMAIN', 'PORT']).optional(),
-  statusSummary: z.string().optional().describe('Current state, for example GOOD or ERROR.'),
+  statusSummary: z.string().optional().describe('Current state: GOOD, WARNING, ERROR, PAUSED or PENDING. PENDING means no confirmed result yet: the first check usually runs within a minute or two of creation, and a monitor that fails from the start becomes ERROR only after several probes agree.'),
   frequency: z.number().int().optional().describe('Check interval in minutes.'),
   isActive: z.boolean().optional().describe('False while the monitor is paused.'),
 };
@@ -109,7 +109,7 @@ server.registerTool(
       type: z.enum(['PING', 'HTTP', 'API', 'SSL', 'DOMAIN', 'PORT']).optional()
         .describe('Return only monitors of this type. Omit for all types.'),
       status: z.enum(['up', 'down', 'paused', 'pending']).optional()
-        .describe('Return only monitors in this state. "pending" means created but not yet checked; "paused" means checking is switched off, so it is neither up nor down.'),
+        .describe('Return only monitors in this state. "up" includes monitors with a warning, such as a certificate close to expiry; "pending" means created but not yet checked; "paused" means checking is switched off, so it is neither up nor down.'),
       page,
     },
   },
@@ -148,11 +148,11 @@ server.registerTool(
   'create_http_monitor',
   {
     title: 'Create HTTP monitor',
-    description: 'Watch a web page or endpoint over HTTP/HTTPS and treat an unexpected status '
-      + 'code, a timeout or a connection failure as downtime. This is the right type for '
-      + 'anything a browser would open; create_api_monitor is the type for responses whose '
-      + 'body matters as well as the status code. Checks run from probes in several countries. '
-      + 'A url that is already monitored is accepted again and gets a second monitor.',
+    description: 'Watch a web page or endpoint over HTTP/HTTPS and treat an unexpected status code, a '
+      + 'timeout or a connection failure as downtime. This is the right type for anything a '
+      + 'browser would open. It asks with HEAD and expects 200, so a server that refuses HEAD '
+      + '(405) reads as down; create_api_monitor asks with GET. Checks run from probes in several '
+      + 'countries. A url that is already monitored is accepted again and gets a second monitor.',
     annotations: { title: 'Create HTTP monitor', ...CREATE },
     outputSchema: monitorObject,
     inputSchema: {
@@ -180,9 +180,10 @@ server.registerTool(
   'create_api_monitor',
   {
     title: 'Create API monitor',
-    description: 'Watch a JSON or REST endpoint where the response itself matters, not only '
-      + 'that the host answered. Use it for health endpoints, webhooks and any API whose '
-      + 'failure would be invisible to a plain page check. For an ordinary web page, '
+    description: 'Watch a JSON or REST endpoint: a GET request that asks for JSON and expects status 200, '
+      + 'with redirects not followed. Use it for health endpoints and any API whose failure would '
+      + 'be invisible to a plain page check. Only the status code is judged, not the body, so an '
+      + 'API that answers 200 with an error inside reads as up. For an ordinary web page, '
       + 'create_http_monitor is lighter and enough.',
     annotations: { title: 'Create API monitor', ...CREATE },
     outputSchema: monitorObject,
@@ -395,10 +396,11 @@ server.registerTool(
   'get_incidents',
   {
     title: 'Get incidents',
-    description: 'Read the downtime history of one monitor: when each outage began, when it '
-      + 'ended, how long it lasted and what the failure actually was - HTTP status, error '
-      + 'text, and which probe saw it. This is the tool for "what happened" and "how often '
-      + 'does this break". Response times around an outage are in get_stats_hourly.',
+    description: 'Read the downtime history of one monitor, oldest first: when each outage began, when it '
+      + 'ended and what the failure actually was, as the error text with the HTTP status where '
+      + 'there was one. An outage without an end time is still going on. This is the tool for '
+      + '"what happened" and "how often does this break". Response times around an outage are in '
+      + 'get_stats_hourly.',
     annotations: { title: 'Get incidents', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: { monitorId, page },
@@ -416,11 +418,13 @@ server.registerTool(
   'get_stats_hourly',
   {
     title: 'Get hourly statistics',
-    description: 'Response time and uptime for one monitor broken down by hour, with min, '
-      + 'max, average and p95 per bucket. Use it to see the shape of a problem: whether a '
-      + 'service degrades before it fails, whether outages cluster at a particular time of '
-      + 'day, or how long a single incident really lasted. Best over hours or days; for '
-      + 'weeks and months get_stats_daily returns far fewer rows.',
+    description: 'Response time and uptime for one monitor broken down by hour: uptime in percent, '
+      + 'durationDown in seconds, and the average, minimum and maximum response time (time1_avg, '
+      + 'time1_min, time1_max), in milliseconds for HTTP and API and in microseconds for PING; '
+      + 'PORT has no times. Use it to see the shape of a problem: whether a service degrades '
+      + 'before it fails, whether outages cluster at a particular time of day, or how long a '
+      + 'single incident really lasted. The first row appears within an hour of the first check. '
+      + 'Best over hours or days; for weeks and months get_stats_daily returns far fewer rows.',
     annotations: { title: 'Get hourly statistics', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: { monitorId, dateFrom, dateTo, page },
@@ -438,10 +442,10 @@ server.registerTool(
   'get_stats_daily',
   {
     title: 'Get daily statistics',
-    description: 'Response time and uptime for one monitor aggregated per day, with min, '
-      + 'max, average and p95. This is the tool for reports and trends over weeks or months, '
-      + 'and for comparing one monitor against another over the same window. When a single '
-      + 'day looks wrong, get_stats_hourly has its detail.',
+    description: 'Response time and uptime for one monitor aggregated per day, with the same fields and '
+      + 'units as get_stats_hourly. This is the tool for reports and trends over weeks or months, '
+      + 'and for comparing one monitor against another over the same window. When a single day '
+      + 'looks wrong, get_stats_hourly has its detail.',
     annotations: { title: 'Get daily statistics', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: { monitorId, dateFrom, dateTo, page },
@@ -459,17 +463,17 @@ server.registerTool(
   'get_notifications',
   {
     title: 'Get notification history',
-    description: 'Read the alerts this account has sent, across email, Telegram, webhook and '
-      + 'the web interface, with the delivery outcome of each. Use it to answer "was I '
-      + 'actually told about this outage" and to find a channel that is silently failing - '
-      + 'a monitor can be detecting downtime correctly while its webhook has been rejecting '
-      + 'every delivery. Covers the whole account, not one monitor.',
+    description: 'Read the alerts this account has sent, newest first, 10 per page, across email, '
+      + 'Telegram, webhook and the web interface: which monitor, what happened, when, and through '
+      + 'which channel. Use it to answer "was I actually told about this outage". Covers the '
+      + 'whole account, not one monitor.',
     annotations: { title: 'Get notification history', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: {
       channel: z.enum(['email', 'telegram', 'webhook', 'web']).optional()
         .describe('Return only alerts sent through this channel. Omit for all channels.'),
-      status: z.string().optional().describe('Return only alerts with this delivery status.'),
+      status: z.enum(['ERROR', 'SUCCESS', 'WARNING', 'INFO']).optional()
+        .describe('Return only alerts of this kind: ERROR for an outage, SUCCESS for a recovery, WARNING for a certificate or domain close to expiry, INFO for the rest.'),
       page,
     },
   },
@@ -557,7 +561,7 @@ server.registerPrompt(
     'particular time of day.',
     '',
     'Lead with the worst uptime percentage, not with a list in alphabetical',
-    'order. Include average and p95 response time where it explains the',
+    'order. Include average and maximum response time where it explains the',
     'number. Say plainly if a monitor has too little history to judge.',
   ], { days: days ?? '7' })
 );
@@ -621,7 +625,7 @@ server.registerPrompt(
     '',
     'Work out which type fits before creating anything. A web page or an',
     'endpoint that must return a particular status is create_http_monitor;',
-    'a JSON API whose response body matters is create_api_monitor; a host',
+    'a JSON API that has to be asked with GET is create_api_monitor; a host',
     'that only needs to answer at all is create_ping_monitor; a game or',
     'database server on a specific port is create_port_monitor; a',
     'certificate is create_ssl_monitor and a domain registration is',
