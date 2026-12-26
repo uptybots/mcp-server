@@ -398,9 +398,10 @@ server.registerTool(
   'resume_monitor',
   {
     title: 'Resume monitor',
-    description: 'Start checking a paused monitor again, with the configuration it had before. The first check runs '
-      + 'immediately rather than after the usual interval, so the current state is known within moments. '
-      + 'If the monitor was paused while it was down, a good check now ends that incident and sends the '
+    description: 'Start checking a paused monitor again, with the configuration it had before. The first check does '
+      + 'not wait for the usual interval: a target that works is up again within a minute or two, while '
+      + 'one that fails is shown as down only after several probes agree, which can take a few minutes. If '
+      + 'the monitor was paused while it was down, a good check now ends that incident and sends the '
       + 'recovery alert, and a target that still fails is reported again within the same incident. Safe to '
       + 'call on a monitor that is already running.',
     annotations: { title: 'Resume monitor', ...MUTATE },
