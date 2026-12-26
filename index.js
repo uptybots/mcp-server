@@ -26,7 +26,7 @@ import {
 const server = new McpServer({
   name: 'UptyBots',
   title: 'UptyBots',
-  version: '1.3.5',
+  version: '1.4.0',
 });
 
 // Behaviour hints; each tool adds its own title, because some clients read the
