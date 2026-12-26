@@ -133,7 +133,10 @@ server.registerTool(
       + 'type-specific detail the list view omits - expected status codes for HTTP, port and '
       + 'protocol for PORT, certificate or registration expiry date for SSL and DOMAIN. '
       + 'Useful when the answer depends on how the check is configured, '
-      + 'for instance whether a timeout is too tight or which port is actually being watched.',
+      + 'for instance whether a timeout is too tight or which port is actually being watched. '
+      + 'statsInfo.logPeriod cuts the period of the uptime percentage into ten parts, oldest first, and a '
+      + 'part with any downtime in it reads DOWN, so after a recovery the newest one stays DOWN for a while: '
+      + 'whether the monitor is up now is statusSummary.',
     annotations: { title: 'Get one monitor', ...READ_ONLY },
     outputSchema: monitorObject,
     inputSchema: { id: monitorId },
@@ -216,7 +219,7 @@ server.registerTool(
   {
     title: 'Create ping monitor',
     description: 'Watch a host with ICMP ping: it answers whether the machine is reachable at '
-      + 'all, and reports round-trip time and packet loss. Use it for servers, routers and '
+      + 'all, and reports round-trip time. Use it for servers, routers and '
       + 'anything with no web service on top. It says nothing about whether a site or service '
       + 'on that host is working - a box can ping perfectly while its web server is down. '
       + 'Some hosting providers block ICMP, in which case the monitor will read as down.',
@@ -510,12 +513,14 @@ server.registerTool(
         .describe('Return only alerts sent through this channel. Omit for all channels.'),
       status: z.enum(['ERROR', 'SUCCESS', 'WARNING', 'INFO']).optional()
         .describe('Return only alerts of this kind: ERROR for an outage, SUCCESS for a recovery, WARNING for a certificate or domain close to expiry, INFO for the rest.'),
+      deliveryStatus: z.enum(['SENT', 'FAILED', 'SKIPPED', 'PENDING']).optional()
+        .describe('Return only alerts with this delivery result: FAILED finds the ones that never arrived.'),
       page,
     },
   },
-  async ({ channel, status, page }) => {
+  async ({ channel, status, deliveryStatus, page }) => {
     try {
-      return ok(await getNotifications({ channel, status, page }));
+      return ok(await getNotifications({ channel, status, deliveryStatus, page }));
     } catch (e) { return err(e); }
   }
 );
