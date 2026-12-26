@@ -35,6 +35,8 @@ const server = new McpServer({
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const CREATE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
 const MUTATE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true };
+// Replaces values the user had, so by the spec not merely additive, though nothing is deleted.
+const OVERWRITE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true };
 const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true };
 
 // Output schemas. Declaring one obliges the tool to return structuredContent
@@ -327,6 +329,36 @@ server.registerTool(
   }
 );
 
+// ─── UPDATE MONITOR ──────────────────────────────────────────────
+
+server.registerTool(
+  'update_monitor',
+  {
+    title: 'Update monitor',
+    description: 'Change the name, address, check frequency or request timeout of an existing monitor. Only what '
+      + 'is passed changes; the id, the check history, incidents and statistics stay, which deleting and '
+      + 'creating again would lose. The type is fixed, so a new url must fit it: a full URL for HTTP and '
+      + 'API, a host for PING, host:port for PORT, a domain for SSL and DOMAIN. After a new url the next '
+      + 'check runs within a minute or two, and the certificate and domain expiry data are cleared and '
+      + 'read again; until then statusSummary of an HTTP, API, PING or PORT monitor is still the result '
+      + 'for the old address. A paused monitor stays paused.',
+    annotations: { title: 'Update monitor', ...OVERWRITE },
+    outputSchema: monitorObject,
+    inputSchema: {
+      id: z.number().int().positive().describe('Monitor id to change, as returned by list_monitors.'),
+      name: z.string().max(50).optional().describe('New label, up to 50 characters.'),
+      url: z.string().optional().describe('New address in the format of the monitor type, the same as in the create tool of that type.'),
+      frequency: z.number().int().min(1).max(1440).optional().describe('New check frequency in minutes (1-1440). Not for SSL and DOMAIN monitors, which keep their own schedule.'),
+      requestTimeout: z.number().int().min(1).max(60).optional().describe('New request timeout in seconds (1-60). HTTP and API monitors only.'),
+    },
+  },
+  async ({ id, name, url, frequency, requestTimeout }) => {
+    try {
+      return ok(await updateMonitor(id, { name, url, frequency, requestTimeout }));
+    } catch (e) { return err(e); }
+  }
+);
+
 // ─── PAUSE MONITOR ───────────────────────────────────────────────
 
 server.registerTool(
@@ -490,7 +522,7 @@ server.registerTool(
 // word for word, for the same reason the tool text is shared: an assistant that switches
 // between the hosted server and this one must get the same starting sentence.
 //
-// None of them is a capability of its own. Each is a phrasing of something the 15 tools
+// None of them is a capability of its own. Each is a phrasing of something the tools
 // above already do, worded the way those tools actually answer it - naming the tool and
 // the arguments that matter.
 

@@ -28,7 +28,7 @@ then run `/mcp`, pick **uptybots** and authenticate.
 **This package is the local alternative.** It runs on your own machine and
 authenticates with an API key instead of a browser sign-in - the right choice for
 MCP clients that cannot talk to remote servers, and for offline or self-contained
-setups. It exposes the same 15 tools and is not going away.
+setups. It exposes the same 16 tools and is not going away.
 
 ## Prerequisites
 
@@ -94,7 +94,7 @@ Then point the client at the checkout:
 }
 ```
 
-## Available Tools (15)
+## Available Tools (16)
 
 ### Read
 | Tool | Description |
@@ -119,6 +119,7 @@ Then point the client at the checkout:
 ### Manage
 | Tool | Description |
 |------|-------------|
+| `update_monitor` | Change the name, address, frequency or timeout; history stays |
 | `pause_monitor` | Pause a monitor |
 | `resume_monitor` | Resume a paused monitor |
 | `delete_monitor` | Delete a monitor |
