@@ -131,15 +131,17 @@ server.registerTool(
   'get_monitor',
   {
     title: 'Get one monitor',
-    description: 'Read one monitor by its id: everything list_monitors returns for it, plus the share of time it was '
-      + 'up, down and paused over the last 7, 30 and 365 days (statsInfo.procUp7d, procDown7d, procPaused7d '
-      + 'and so on, built from the daily statistics, so up to a day behind; SSL and DOMAIN monitors have '
-      + 'none) and the registered domain whose expiry is watched (domainInfo.domainForExpire). Useful when '
-      + 'the answer is about one known monitor: how it is configured, for instance whether a timeout is too '
-      + 'tight or which port is actually being watched, or how reliable it has been over a month or a year. '
-      + 'statsInfo.periodUptime is recalculated about every 45 minutes. statsInfo.logPeriod cuts the same '
-      + 'period into ten parts, oldest first, and a part with any downtime in it reads DOWN, so after a '
-      + 'recovery the newest one stays DOWN for a while: whether the monitor is up now is statusSummary.',
+    description: 'Read one monitor by its id: everything list_monitors returns for it, plus uptime over the last 7, '
+      + '30 and 365 days: statsInfo.procUp7d and procDown7d are shares of the time it was being checked '
+      + 'and add up to 100, procPaused7d is the share of the whole period it stood paused (the same for '
+      + '30d and 365d; built from the daily statistics, so up to a day behind; SSL and DOMAIN monitors '
+      + 'have none), and the registered domain whose expiry is watched (domainInfo.domainForExpire). '
+      + 'Useful when the answer is about one known monitor: how it is configured, for instance whether a '
+      + 'timeout is too tight or which port is actually being watched, or how reliable it has been over a '
+      + 'month or a year. statsInfo.periodUptime is recalculated about every 45 minutes. '
+      + 'statsInfo.logPeriod cuts the same period into ten parts, oldest first, and a part with any '
+      + 'downtime in it reads DOWN, so after a recovery the newest one stays DOWN for a while: whether the '
+      + 'monitor is up now is statusSummary.',
     annotations: { title: 'Get one monitor', ...READ_ONLY },
     outputSchema: monitorObject,
     inputSchema: { id: monitorId },
@@ -157,11 +159,12 @@ server.registerTool(
   'create_http_monitor',
   {
     title: 'Create HTTP monitor',
-    description: 'Watch a web page or endpoint over HTTP/HTTPS and treat an unexpected status code, a '
-      + 'timeout or a connection failure as downtime. This is the right type for anything a '
-      + 'browser would open. It asks with HEAD and expects 200, so a server that refuses HEAD '
-      + '(405) reads as down; create_api_monitor asks with GET. Checks run from probes in several '
-      + 'countries. A url that is already monitored is accepted again and gets a second monitor.',
+    description: 'Watch a web page or endpoint over HTTP/HTTPS and treat an unexpected status code, a timeout or a '
+      + 'connection failure as downtime. This is the right type for anything a browser would open. It asks '
+      + 'with HEAD and expects 200, so a server that refuses HEAD (405) reads as down; create_api_monitor '
+      + 'asks with GET. Up to 3 redirects are followed, except from https to http, and the last answer is '
+      + 'the one judged. Checks run from probes in several countries. A url that is already monitored is '
+      + 'accepted again and gets a second monitor.',
     annotations: { title: 'Create HTTP monitor', ...CREATE },
     outputSchema: monitorObject,
     inputSchema: {
@@ -230,7 +233,7 @@ server.registerTool(
     outputSchema: monitorObject,
     inputSchema: {
       name: monitorName,
-      url: z.string().describe('Hostname or IP address, with no scheme and no port, for example example.com or 1.2.3.4.'),
+      url: z.string().describe('Hostname or IP address, with no scheme, for example example.com or 1.2.3.4. Ping has no ports: one given here is accepted but not checked, create_port_monitor does that.'),
       frequency,
       isActive: isActiveArg,
     },
@@ -295,7 +298,7 @@ server.registerTool(
     outputSchema: monitorObject,
     inputSchema: {
       name: monitorName,
-      url: z.string().describe('Domain whose certificate to inspect, for example example.com. No scheme, no path.'),
+      url: z.string().describe('Domain whose certificate to inspect, for example example.com, or with a port when it is not 443: mail.example.com:993. No scheme, no path.'),
       isActive: isActiveArg,
     },
   },
@@ -342,13 +345,14 @@ server.registerTool(
   'update_monitor',
   {
     title: 'Update monitor',
-    description: 'Change the name, address, check frequency or request timeout of an existing monitor. Only what '
-      + 'is passed changes; the id, the check history, incidents and statistics stay, which deleting and '
+    description: 'Change the name, address, check frequency or request timeout of an existing monitor. Only what is '
+      + 'passed changes; the id, the check history, incidents and statistics stay, which deleting and '
       + 'creating again would lose. The type is fixed, so a new url must fit it: a full URL for HTTP and '
-      + 'API, a host for PING, host:port for PORT, a domain for SSL and DOMAIN. After a new url the next '
-      + 'check runs within a minute or two, and the certificate and domain expiry data are cleared and '
-      + 'read again; until then statusSummary of an HTTP, API, PING or PORT monitor is still the result '
-      + 'for the old address. A paused monitor stays paused.',
+      + 'API, a host for PING, host:port for PORT, a domain for DOMAIN, and for SSL a domain with a port '
+      + 'when it is not 443. After a new url the next check runs within a minute or two, and the '
+      + 'certificate and domain expiry data are cleared and read again; until then statusSummary of an '
+      + 'HTTP, API, PING or PORT monitor is still the result for the old address. A paused monitor stays '
+      + 'paused.',
     annotations: { title: 'Update monitor', ...OVERWRITE },
     outputSchema: monitorObject,
     inputSchema: {
@@ -372,10 +376,11 @@ server.registerTool(
   'pause_monitor',
   {
     title: 'Pause monitor',
-    description: 'Stop checking a monitor without deleting it. History and configuration '
-      + 'survive, and resume_monitor puts it back to work. Use this around planned '
-      + 'maintenance so the downtime does not land in the uptime figures or fire alerts. '
-      + 'A paused monitor reports neither up nor down, so it is easy to forget one is off.',
+    description: 'Stop checking a monitor without deleting it. History and configuration survive, and '
+      + 'resume_monitor puts it back to work. Use this around planned maintenance so the downtime does not '
+      + 'land in the uptime figures or fire alerts. A paused monitor reports neither up nor down, so it is '
+      + 'easy to forget one is off. When an HTTP, API, PING or PORT monitor is paused while it is down, '
+      + 'its incident stays open until it is resumed and a check succeeds.',
     annotations: { title: 'Pause monitor', ...MUTATE },
     outputSchema: monitorObject,
     inputSchema: { id: z.number().int().positive().describe('Monitor id to pause, as returned by list_monitors.') },
@@ -393,10 +398,11 @@ server.registerTool(
   'resume_monitor',
   {
     title: 'Resume monitor',
-    description: 'Start checking a paused monitor again, with the configuration it had '
-      + 'before. The first check runs immediately rather than after the usual interval, so '
-      + 'the current state is known within moments. Safe to call on a monitor that is '
-      + 'already running.',
+    description: 'Start checking a paused monitor again, with the configuration it had before. The first check runs '
+      + 'immediately rather than after the usual interval, so the current state is known within moments. '
+      + 'If the monitor was paused while it was down, a good check now ends that incident and sends the '
+      + 'recovery alert, and a target that still fails is reported again within the same incident. Safe to '
+      + 'call on a monitor that is already running.',
     annotations: { title: 'Resume monitor', ...MUTATE },
     outputSchema: monitorObject,
     inputSchema: { id: z.number().int().positive().describe('Monitor id to resume, as returned by list_monitors.') },
@@ -435,10 +441,11 @@ server.registerTool(
   'get_incidents',
   {
     title: 'Get incidents',
-    description: 'Read the downtime history of one monitor, oldest first, 1000 per page: when each outage began, when '
-      + 'it ended and what the failure actually was, as the error text with the HTTP status where there was '
-      + 'one. An outage without an end time is still going on. This is the tool for "what happened" and "how '
-      + 'often does this break". Response times around an outage are in get_stats_hourly.',
+    description: 'Read the downtime history of one monitor, oldest first, 1000 per page: when each outage began, '
+      + 'when it ended and what the failure actually was, as the error text with the HTTP status where '
+      + 'there was one. An outage without an end time is still going on, or the monitor was paused during '
+      + 'it. This is the tool for "what happened" and "how often does this break". Response times around '
+      + 'an outage are in get_stats_hourly.',
     annotations: { title: 'Get incidents', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: { monitorId, page },
@@ -456,16 +463,18 @@ server.registerTool(
   'get_stats_hourly',
   {
     title: 'Get hourly statistics',
-    description: 'Response time and uptime for one monitor in short steps, about 45 minutes each: uptime in percent, '
-      + 'durationDown in seconds, and the average, minimum and maximum response time (time1_avg, time1_min, '
-      + 'time1_max), in milliseconds for HTTP and API and in microseconds for PING; PORT has no times, SSL '
-      + 'and DOMAIN monitors have no rows at all. A row covers the time since the row before it and its date '
-      + 'is the end of that stretch. An extra row is written when the monitor goes down, and a monitor '
-      + 'checked less often has one row per check. Use it to see the shape of a problem: whether a service '
-      + 'degrades before it fails, whether outages cluster at a particular time of day, or how long a single '
-      + 'incident really lasted. Rows are kept for 45 days and come oldest first, 1000 per page, so set '
-      + 'dateFrom to get the recent ones. The first row appears within an hour of the first check. Best over '
-      + 'hours or days; for weeks and months get_stats_daily returns far fewer rows.',
+    description: 'Response time and uptime for one monitor in short steps, about 45 minutes each: uptime in '
+      + 'percent, durationDown in seconds, and the average, minimum and maximum response time (time1_avg, '
+      + 'time1_min, time1_max), in milliseconds for HTTP and API and in microseconds for PING; PORT has no '
+      + 'times, SSL and DOMAIN monitors have no rows at all. A row covers the time since the row before it '
+      + 'and its date is the end of that stretch. An extra row is written when the monitor goes down or is '
+      + 'paused, and a monitor checked less often has one row per check. Use it to see the shape of a '
+      + 'problem: whether a service degrades before it fails, or whether outages cluster at a particular '
+      + 'time of day. durationDown counts from the last good check, so it comes out longer than the outage '
+      + 'itself, whose exact times are in get_incidents. Rows are kept for 45 days and come oldest first, '
+      + '1000 per page, so set dateFrom to get the recent ones. The first row appears within an hour of '
+      + 'the first check. Best over hours or days; for weeks and months get_stats_daily returns far fewer '
+      + 'rows.',
     annotations: { title: 'Get hourly statistics', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: { monitorId, dateFrom, dateTo, page },
@@ -485,11 +494,12 @@ server.registerTool(
     title: 'Get daily statistics',
     description: 'Response time and uptime for one monitor in steps of 24 hours, with the same fields and units as '
       + 'get_stats_hourly. The steps are not calendar days: a row covers the time since the row before it, '
-      + 'normally 24 hours, and its date is the end of that stretch, so an outage can stand under the date of '
-      + 'the next day. When the monitor goes down the current row is closed early and the 24 hours start '
-      + 'again from there. Rows are kept for 400 days. This is the tool for reports and trends over weeks or '
-      + 'months, and for comparing one monitor against another over the same window. When a single row looks '
-      + 'wrong, get_stats_hourly has its detail, and get_incidents has the exact times of an outage.',
+      + 'normally 24 hours, and its date is the end of that stretch, so an outage can stand under the date '
+      + 'of the next day. When the monitor goes down or is paused the current row is closed early and the '
+      + '24 hours start again from there. Rows are kept for 400 days. This is the tool for reports and '
+      + 'trends over weeks or months, and for comparing one monitor against another over the same window. '
+      + 'When a single row looks wrong, get_stats_hourly has its detail, and get_incidents has the exact '
+      + 'times of an outage.',
     annotations: { title: 'Get daily statistics', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: { monitorId, dateFrom, dateTo, page },
@@ -520,7 +530,7 @@ server.registerTool(
       channel: z.enum(['email', 'telegram', 'webhook', 'web']).optional()
         .describe('Return only alerts sent through this channel. Omit for all channels.'),
       status: z.enum(['ERROR', 'SUCCESS', 'WARNING', 'INFO']).optional()
-        .describe('Return only alerts of this kind: ERROR for an outage, SUCCESS for a recovery, WARNING for a certificate or domain close to expiry, INFO for the rest.'),
+        .describe('Return only alerts of this kind: ERROR for an outage, SUCCESS for a recovery, WARNING for a certificate or domain close to expiry and for a valid certificate with a problem (self-signed, issued for another name, no OCSP status), INFO for the rest.'),
       deliveryStatus: z.enum(['SENT', 'FAILED', 'SKIPPED', 'PENDING']).optional()
         .describe('Return only alerts with this delivery result: FAILED finds the ones that never arrived.'),
       page,
@@ -628,9 +638,9 @@ server.registerPrompt(
     'Investigate the recent failures of the UptyBots monitor "{{monitor}}".',
     '',
     'Find it with list_monitors, then get_monitor for its configuration and',
-    'get_incidents for its failure history. Use get_stats_hourly around the',
-    'incidents to see how long each one lasted and whether response times',
-    'degraded before the monitor went down.',
+    'get_incidents for its failure history: when each outage began and how',
+    'long it lasted. Use get_stats_hourly around the incidents to see whether',
+    'response times degraded before the monitor went down.',
     '',
     'Tell me what the pattern is: a single outage, a flapping check, or a',
     'slow degradation. Quote the error codes rather than paraphrasing them.',
