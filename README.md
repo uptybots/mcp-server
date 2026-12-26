@@ -102,8 +102,8 @@ Then point the client at the checkout:
 | `list_monitors` | List all monitors with filters (type, status) |
 | `get_monitor` | Get monitor details by ID |
 | `get_incidents` | Get downtime incidents for a monitor |
-| `get_stats_hourly` | Hourly performance stats |
-| `get_stats_daily` | Daily performance stats |
+| `get_stats_hourly` | Uptime and response times in steps of about 45 minutes, kept for 45 days |
+| `get_stats_daily` | Uptime and response times in steps of 24 hours, kept for 400 days |
 | `get_notifications` | Notification history |
 
 ### Create

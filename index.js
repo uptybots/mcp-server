@@ -74,9 +74,9 @@ const page = z.number().int().positive().optional()
 const monitorId = z.number().int().positive()
   .describe('Monitor id, as returned by list_monitors.');
 const dateFrom = z.string().optional()
-  .describe('First day to include, as YYYY-MM-DD. Defaults to the start of available history.');
+  .describe('First day to include, as YYYY-MM-DD, UTC. Defaults to the start of available history.');
 const dateTo = z.string().optional()
-  .describe('Last day to include, as YYYY-MM-DD. Defaults to today.');
+  .describe('Last day to include, as YYYY-MM-DD, UTC. Defaults to today.');
 
 // Helper: format tool result.
 // Every tool declares an outputSchema, and the spec then requires the same
@@ -101,11 +101,13 @@ server.registerTool(
     title: 'List monitors',
     description: 'List the monitors on the account, newest first, 30 per page. Each entry carries the id needed by '
       + 'every other tool, plus name, url, type, current status, check frequency, the time of the next check '
-      + 'and the recent uptime percentage: over the last 24 hours, or over a week or a month for monitors '
-      + 'checked once an hour or less often (statsInfo.periodSince says which); SSL and DOMAIN monitors have '
-      + 'none. Finds the id of a monitor known only by its name, and shows everything that is broken in one '
-      + 'call when filtered by status "down". Returns an empty list rather than an error when nothing '
-      + 'matches.',
+      + '(none while paused), the settings and results of its type (expected status codes, port and protocol, '
+      + 'certificate and domain expiry dates) and the recent uptime percentage, statsInfo.periodUptime: over '
+      + 'the last 24 hours, or over a week or a month for monitors checked once an hour or less often '
+      + '(statsInfo.periodSince says which). It is recalculated about every 45 minutes, so it lags behind the '
+      + 'status after a recovery; SSL and DOMAIN monitors have none. Finds the id of a monitor known only by '
+      + 'its name, and shows everything that is broken in one call when filtered by status "down". Returns an '
+      + 'empty list rather than an error when nothing matches.',
     annotations: { title: 'List monitors', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: {
@@ -129,14 +131,15 @@ server.registerTool(
   'get_monitor',
   {
     title: 'Get one monitor',
-    description: 'Read one monitor in full: its configuration, current status, and the '
-      + 'type-specific detail the list view omits - expected status codes for HTTP, port and '
-      + 'protocol for PORT, certificate or registration expiry date for SSL and DOMAIN. '
-      + 'Useful when the answer depends on how the check is configured, '
-      + 'for instance whether a timeout is too tight or which port is actually being watched. '
-      + 'statsInfo.logPeriod cuts the period of the uptime percentage into ten parts, oldest first, and a '
-      + 'part with any downtime in it reads DOWN, so after a recovery the newest one stays DOWN for a while: '
-      + 'whether the monitor is up now is statusSummary.',
+    description: 'Read one monitor by its id: everything list_monitors returns for it, plus the share of time it was '
+      + 'up, down and paused over the last 7, 30 and 365 days (statsInfo.procUp7d, procDown7d, procPaused7d '
+      + 'and so on, built from the daily statistics, so up to a day behind; SSL and DOMAIN monitors have '
+      + 'none) and the registered domain whose expiry is watched (domainInfo.domainForExpire). Useful when '
+      + 'the answer is about one known monitor: how it is configured, for instance whether a timeout is too '
+      + 'tight or which port is actually being watched, or how reliable it has been over a month or a year. '
+      + 'statsInfo.periodUptime is recalculated about every 45 minutes. statsInfo.logPeriod cuts the same '
+      + 'period into ten parts, oldest first, and a part with any downtime in it reads DOWN, so after a '
+      + 'recovery the newest one stays DOWN for a while: whether the monitor is up now is statusSummary.',
     annotations: { title: 'Get one monitor', ...READ_ONLY },
     outputSchema: monitorObject,
     inputSchema: { id: monitorId },
@@ -453,14 +456,16 @@ server.registerTool(
   'get_stats_hourly',
   {
     title: 'Get hourly statistics',
-    description: 'Response time and uptime for one monitor broken down by hour: uptime in percent, durationDown in '
-      + 'seconds, and the average, minimum and maximum response time (time1_avg, time1_min, time1_max), in '
-      + 'milliseconds for HTTP and API and in microseconds for PING; PORT has no times, SSL and DOMAIN '
-      + 'monitors have no rows at all. Use it to see the shape of a problem: whether a service degrades '
-      + 'before it fails, whether outages cluster at a particular time of day, or how long a single incident '
-      + 'really lasted. Rows come oldest first, 1000 per page, so set dateFrom to get the recent ones. The '
-      + 'first row appears within an hour of the first check. Best over hours or days; for weeks and months '
-      + 'get_stats_daily returns far fewer rows.',
+    description: 'Response time and uptime for one monitor in short steps, about 45 minutes each: uptime in percent, '
+      + 'durationDown in seconds, and the average, minimum and maximum response time (time1_avg, time1_min, '
+      + 'time1_max), in milliseconds for HTTP and API and in microseconds for PING; PORT has no times, SSL '
+      + 'and DOMAIN monitors have no rows at all. A row covers the time since the row before it and its date '
+      + 'is the end of that stretch. An extra row is written when the monitor goes down, and a monitor '
+      + 'checked less often has one row per check. Use it to see the shape of a problem: whether a service '
+      + 'degrades before it fails, whether outages cluster at a particular time of day, or how long a single '
+      + 'incident really lasted. Rows are kept for 45 days and come oldest first, 1000 per page, so set '
+      + 'dateFrom to get the recent ones. The first row appears within an hour of the first check. Best over '
+      + 'hours or days; for weeks and months get_stats_daily returns far fewer rows.',
     annotations: { title: 'Get hourly statistics', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: { monitorId, dateFrom, dateTo, page },
@@ -478,10 +483,13 @@ server.registerTool(
   'get_stats_daily',
   {
     title: 'Get daily statistics',
-    description: 'Response time and uptime for one monitor aggregated per day, with the same fields and '
-      + 'units as get_stats_hourly. This is the tool for reports and trends over weeks or months, '
-      + 'and for comparing one monitor against another over the same window. When a single day '
-      + 'looks wrong, get_stats_hourly has its detail.',
+    description: 'Response time and uptime for one monitor in steps of 24 hours, with the same fields and units as '
+      + 'get_stats_hourly. The steps are not calendar days: a row covers the time since the row before it, '
+      + 'normally 24 hours, and its date is the end of that stretch, so an outage can stand under the date of '
+      + 'the next day. When the monitor goes down the current row is closed early and the 24 hours start '
+      + 'again from there. Rows are kept for 400 days. This is the tool for reports and trends over weeks or '
+      + 'months, and for comparing one monitor against another over the same window. When a single row looks '
+      + 'wrong, get_stats_hourly has its detail, and get_incidents has the exact times of an outage.',
     annotations: { title: 'Get daily statistics', ...READ_ONLY },
     outputSchema: collectionOutput,
     inputSchema: { monitorId, dateFrom, dateTo, page },
