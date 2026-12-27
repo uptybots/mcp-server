@@ -2,7 +2,7 @@
     {
         "name": "list_monitors",
         "title": "List monitors",
-        "description": "List the monitors on the account, newest first, 30 per page. Each entry carries the id needed by every other tool, plus name, url, type, current status, check frequency, the time of the next check (none while paused), the settings and results of its type (expected status codes, port and protocol, certificate and domain expiry dates) and the recent uptime percentage, statsInfo.periodUptime: over the last 24 hours, or over a week or a month for monitors checked once an hour or less often (statsInfo.periodSince says which). It is recalculated about every 45 minutes, so it lags behind the status after a recovery; SSL and DOMAIN monitors have none. Finds the id of a monitor known only by its name with search, and shows everything that is broken in one call when filtered by status \"down\". Returns an empty list rather than an error when nothing matches.",
+        "description": "List the monitors on the account, newest first, 30 per page. Each entry carries the id needed by every other tool, plus name, url, type, current status, check frequency (not used by SSL and DOMAIN monitors, they keep their own schedule), the time of the next check (none while paused), the settings and results of its type (expected status codes, port and protocol, certificate and domain expiry dates) and the recent uptime percentage, statsInfo.periodUptime: over the last 24 hours, or over a week or a month for monitors checked once an hour or less often (statsInfo.periodSince says which). It is recalculated about every 45 minutes, so it lags behind the status after a recovery; SSL and DOMAIN monitors have none. Finds the id of a monitor known only by its name with search, and shows everything that is broken in one call when filtered by status \"down\". Filters can be combined. Returns an empty list rather than an error when nothing matches.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -26,11 +26,11 @@
                         "paused",
                         "pending"
                     ],
-                    "description": "Return only monitors in this state. \"up\" includes monitors with a warning, such as a certificate close to expiry; \"pending\" means created but not yet checked; \"paused\" means checking is switched off, so it is neither up nor down."
+                    "description": "Return only monitors in this state. \"up\" includes monitors with a warning, such as a certificate close to expiry; \"down\" also includes a monitor whose certificate or domain check failed while the site itself answers; \"pending\" means created but not yet checked; \"paused\" means checking is switched off, so it is neither up nor down."
                 },
                 "search": {
                     "type": "string",
-                    "description": "Return only monitors with this text in the name or the url, case ignored."
+                    "description": "Return only monitors with this text in the name or the url, case ignored. A password in the url is not searched."
                 },
                 "page": {
                     "type": "integer",
@@ -73,7 +73,7 @@
     {
         "name": "get_monitor",
         "title": "Get one monitor",
-        "description": "Read one monitor by its id: everything list_monitors returns for it, plus uptime over the last 7, 30 and 365 days: statsInfo.procUp7d and procDown7d are shares of the time it was being checked and add up to 100, procPaused7d is the share of the whole period it stood paused (the same for 30d and 365d; built from the daily statistics, so up to a day behind; SSL and DOMAIN monitors have none), the registered domain whose expiry is watched (domainInfo.domainForExpire), and for a certificate what is wrong with it (sslInfo.error, isDomainMatch, ocspStatus). Passwords, tokens and header values are shown as \"[redacted]\", which keeps the stored value when it is sent back. Useful when the answer is about one known monitor: how it is configured, for instance whether a timeout is too tight or which port is actually being watched, or how reliable it has been over a month or a year. statsInfo.periodUptime is recalculated about every 45 minutes. statsInfo.logPeriod cuts the same period into ten parts, oldest first, and a part with any downtime in it reads DOWN, so after a recovery the newest one stays DOWN for a while: whether the monitor is up now is statusSummary.",
+        "description": "Read one monitor by its id: everything list_monitors returns for it, plus uptime over the last 7, 30 and 365 days: statsInfo.procUp7d and procDown7d are shares of the time it was being checked and add up to 100, procPaused7d is the share of the whole period it stood paused (the same for 30d and 365d; built from the daily statistics, so up to a day behind; SSL and DOMAIN monitors have none), the registered domain whose expiry is watched (domainInfo.domainForExpire), what is wrong with a certificate (sslInfo.error, isDomainMatch, ocspStatus, ocspMessage) and with a domain (domainInfo.error). statusSummary is the worst of the parts: httpInfo.status (apiInfo, pingInfo or portInfo for other types) says whether the target itself answers, sslInfo.status is the verdict on the certificate and domainInfo.status on the domain registration. domainInfo.status WARNING means that the expiry date cannot be read, and does not change statusSummary of an HTTP or API monitor. While paused, the parts keep their last result. Passwords, tokens and header values are shown as \"[redacted]\", which keeps the stored value when it is sent back. Useful when the answer is about one known monitor: how it is configured, for instance whether a timeout is too tight or which port is actually being watched, or how reliable it has been over a month or a year. statsInfo.periodUptime is recalculated about every 45 minutes. statsInfo.logPeriod cuts the same period into ten parts, oldest first, and a part with any downtime in it reads DOWN, so after a recovery the newest one stays DOWN for a while.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -186,7 +186,7 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
-                    "description": "How many failed checks in a row make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms."
+                    "description": "How many failed checks in a row make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms. The repeats follow at once, usually within a minute or two, whatever the frequency, so a higher number does not delay the alert by hours."
                 },
                 "settings": {
                     "description": "Everything else the check can do. Pass only what differs from the defaults.",
@@ -239,7 +239,7 @@
                         },
                         "requestBody": {
                             "type": "string",
-                            "description": "JSON text to send, with POST. An empty text removes it."
+                            "description": "JSON text to send, with POST."
                         },
                         "requestContentType": {
                             "type": "string",
@@ -257,9 +257,10 @@
                                 "text/csv",
                                 "application/json"
                             ],
-                            "description": "Accept header of the request, with the same defaults."
+                            "description": "Accept header of the request, text/html by default."
                         },
                         "customHeaders": {
+                            "description": "Extra request headers.",
                             "type": "array",
                             "maxItems": 50,
                             "items": {
@@ -279,18 +280,17 @@
                                     "value"
                                 ],
                                 "additionalProperties": false
-                            },
-                            "description": "Extra request headers. The list replaces the one there is, so include the headers to keep, with \"[redacted]\" as the value to leave it as it is. An empty list removes them all."
+                            }
                         },
                         "authUsername": {
                             "type": "string",
                             "maxLength": 255,
-                            "description": "User name for HTTP Basic authentication. An empty text removes it."
+                            "description": "User name for HTTP Basic authentication."
                         },
                         "authPassword": {
                             "type": "string",
                             "maxLength": 255,
-                            "description": "Password for HTTP Basic authentication. An empty text removes it."
+                            "description": "Password for HTTP Basic authentication."
                         },
                         "isAllowIp4": {
                             "type": "boolean",
@@ -302,15 +302,15 @@
                         },
                         "isCheckSsl": {
                             "type": "boolean",
-                            "description": "Watch the certificate of an https address too, off by default. A bad certificate then also fails the check itself."
+                            "description": "Watch the certificate of an https address too, off by default. A bad certificate then also fails the check itself. When off, any certificate is accepted, also an expired one or one issued for another name."
                         },
                         "isBasicSslCheck": {
                             "type": "boolean",
-                            "description": "True (default) checks that the certificate is valid and when it expires. False also checks the domain match and the OCSP status."
+                            "description": "True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services."
                         },
                         "isNotifySslExpire": {
                             "type": "boolean",
-                            "description": "With isCheckSsl: alert before the certificate expires, on by default."
+                            "description": "With isCheckSsl: alert 7 days before the certificate expires and on the last day, on by default."
                         },
                         "isCheckDomainExpire": {
                             "type": "boolean",
@@ -318,7 +318,7 @@
                         },
                         "isNotifyDomainExpire": {
                             "type": "boolean",
-                            "description": "With isCheckDomainExpire: alert before the domain expires, on by default."
+                            "description": "With isCheckDomainExpire: alert 14 days before the domain expires and on the last day, on by default."
                         }
                     },
                     "additionalProperties": false
@@ -428,7 +428,7 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
-                    "description": "How many failed checks in a row make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms."
+                    "description": "How many failed checks in a row make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms. The repeats follow at once, usually within a minute or two, whatever the frequency, so a higher number does not delay the alert by hours."
                 },
                 "settings": {
                     "description": "Everything else the check can do. Pass only what differs from the defaults.",
@@ -440,7 +440,7 @@
                                 "SIMPLE",
                                 "SYNTHETIC"
                             ],
-                            "description": "SIMPLE (default) sends one request. SYNTHETIC posts requestBody to the url, reads the new record back with GET and removes it with DELETE; it fails if any of the three does. It writes to the real service, so the url must be one made for that."
+                            "description": "SIMPLE (default) sends one request. SYNTHETIC posts requestBody to the url, reads the new record back with GET and removes it with DELETE; it fails if any of the three does. The id of the record is taken from the answer to the POST: \"id\", \"@id\" or the Location header; without them the record is looked up by the first field of requestBody. The code of the POST must be in apiAllowedSuccessCodes, so add 201 when the service answers with it. requestMethod cannot be set in this mode. It writes to the real service, so the url must be one made for that."
                         },
                         "apiAllowedSuccessCodes": {
                             "type": "array",
@@ -474,7 +474,7 @@
                         },
                         "requestBody": {
                             "type": "string",
-                            "description": "JSON text to send, with POST, PUT, PATCH and in SYNTHETIC mode. An empty text removes it."
+                            "description": "JSON text to send, with POST, PUT, PATCH and in SYNTHETIC mode."
                         },
                         "requestContentType": {
                             "type": "string",
@@ -491,9 +491,10 @@
                                 "application/json",
                                 "application/ld+json"
                             ],
-                            "description": "Accept header of the request, with the same defaults."
+                            "description": "Accept header of the request, application/json by default."
                         },
                         "customHeaders": {
+                            "description": "Extra request headers.",
                             "type": "array",
                             "maxItems": 50,
                             "items": {
@@ -513,23 +514,22 @@
                                     "value"
                                 ],
                                 "additionalProperties": false
-                            },
-                            "description": "Extra request headers. The list replaces the one there is, so include the headers to keep, with \"[redacted]\" as the value to leave it as it is. An empty list removes them all."
+                            }
                         },
                         "authUsername": {
                             "type": "string",
                             "maxLength": 255,
-                            "description": "User name for HTTP Basic authentication. An empty text removes it."
+                            "description": "User name for HTTP Basic authentication."
                         },
                         "authPassword": {
                             "type": "string",
                             "maxLength": 255,
-                            "description": "Password for HTTP Basic authentication. An empty text removes it."
+                            "description": "Password for HTTP Basic authentication."
                         },
                         "authToken": {
                             "type": "string",
                             "maxLength": 1024,
-                            "description": "Token for the \"Authorization: Bearer\" header, without the word Bearer. An empty text removes it."
+                            "description": "Token for the \"Authorization: Bearer\" header, without the word Bearer. If a user name and password are set too, only the token is sent."
                         },
                         "isAllowIp4": {
                             "type": "boolean",
@@ -541,15 +541,15 @@
                         },
                         "isCheckSsl": {
                             "type": "boolean",
-                            "description": "Watch the certificate of an https address too, off by default. A bad certificate then also fails the check itself."
+                            "description": "Watch the certificate of an https address too, off by default. A bad certificate then also fails the check itself. When off, any certificate is accepted, also an expired one or one issued for another name."
                         },
                         "isBasicSslCheck": {
                             "type": "boolean",
-                            "description": "True (default) checks that the certificate is valid and when it expires. False also checks the domain match and the OCSP status."
+                            "description": "True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services."
                         },
                         "isNotifySslExpire": {
                             "type": "boolean",
-                            "description": "With isCheckSsl: alert before the certificate expires, on by default."
+                            "description": "With isCheckSsl: alert 7 days before the certificate expires and on the last day, on by default."
                         },
                         "isCheckDomainExpire": {
                             "type": "boolean",
@@ -557,7 +557,7 @@
                         },
                         "isNotifyDomainExpire": {
                             "type": "boolean",
-                            "description": "With isCheckDomainExpire: alert before the domain expires, on by default."
+                            "description": "With isCheckDomainExpire: alert 14 days before the domain expires and on the last day, on by default."
                         }
                     },
                     "additionalProperties": false
@@ -661,7 +661,7 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
-                    "description": "How many failed checks in a row make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms."
+                    "description": "How many failed checks in a row make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms. The repeats follow at once, usually within a minute or two, whatever the frequency, so a higher number does not delay the alert by hours."
                 },
                 "settings": {
                     "description": "How the host is reached. Pass only what differs from the defaults.",
@@ -745,7 +745,7 @@
     {
         "name": "create_port_monitor",
         "title": "Create port monitor",
-        "description": "Watch one TCP or UDP port on a host and report it up only when the service behind it actually answers. This is the type for game servers, databases, mail and anything else that speaks its own protocol rather than HTTP - Minecraft, Rust, CS2, FiveM, Postgres, Redis, SMTP. The port must be given as part of the url. Set protocol to UDP for game servers; most of them do not answer on TCP at all.",
+        "description": "Watch one TCP or UDP port on a host and report it up only when the service behind it actually answers. This is the type for game servers, databases, mail and anything else that speaks its own protocol rather than HTTP - Minecraft, Rust, CS2, FiveM, Postgres, Redis, SMTP. The port must be given as part of the url. Most game servers (CS2, Rust, Minecraft Bedrock) answer only on UDP, so set protocol to UDP for them; Minecraft Java (usually port 25565), FiveM, RedM, Terraria and Satisfactory answer on TCP.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -764,7 +764,7 @@
                         "TCP",
                         "UDP"
                     ],
-                    "description": "TCP is the default and fits most services. Use UDP for game servers and anything else that does not answer on TCP; on UDP the port counts as up only when the server actually replies."
+                    "description": "TCP is the default and fits most services, Minecraft Java and FiveM included. Use UDP for most other game servers and anything else that does not answer on TCP; on UDP the port counts as up only when the server actually replies."
                 },
                 "frequency": {
                     "type": "integer",
@@ -793,7 +793,7 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
-                    "description": "How many failed checks in a row make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms."
+                    "description": "How many failed checks in a row make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms. The repeats follow at once, usually within a minute or two, whatever the frequency, so a higher number does not delay the alert by hours."
                 },
                 "settings": {
                     "description": "How the host is reached. Pass only what differs from the defaults.",
@@ -869,7 +869,7 @@
     {
         "name": "create_ssl_monitor",
         "title": "Create SSL certificate monitor",
-        "description": "Watch a TLS certificate: whether it is valid, who issued it, and how many days remain before it expires. This is about the certificate, not about the site being reachable, which is what create_http_monitor covers. Note that such a monitor carries two independent states, one for reachability and one for expiry, so a certificate can be days from expiring while the check still reads up.",
+        "description": "Watch a TLS certificate: whether it is valid, who issued it, and how many days remain before it expires. This is about the certificate, not about the site being reachable, which is what create_http_monitor covers. The result has two states: sslInfo.status is the verdict on the certificate (GOOD, WARNING or ERROR, with the reason in sslInfo.error), sslInfo.statusExp is about its expiry date. The certificate is checked about once a day; the frequency shown for the monitor is not used. The alert about the expiry comes 7 days before it and again on the last day.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -905,7 +905,7 @@
                     "properties": {
                         "isBasicSslCheck": {
                             "type": "boolean",
-                            "description": "True (default) checks that the certificate is valid and when it expires. False also checks the domain match and the OCSP status."
+                            "description": "True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services."
                         }
                     },
                     "additionalProperties": false
@@ -969,7 +969,7 @@
     {
         "name": "create_domain_monitor",
         "title": "Create domain expiry monitor",
-        "description": "Watch a domain registration and report how long is left before it lapses, read from WHOIS. This catches the failure no uptime check can see: everything works perfectly right up to the day the domain expires. Distinct from create_ssl_monitor, which watches the certificate rather than the registration; the two expire on different dates and both are worth watching.",
+        "description": "Watch a domain registration and report how long is left before it lapses, read from WHOIS. This catches the failure no uptime check can see: everything works perfectly right up to the day the domain expires. Distinct from create_ssl_monitor, which watches the certificate rather than the registration; the two expire on different dates and both are worth watching. The check runs on its own schedule, from once in three months while the date is far to once a day near it; the frequency shown for the monitor is not used. The alert comes 14 days before the expiry and again on the last day. For some zones, such as .de, .nl, .eu, .com.au and .gov.uk, the expiry date cannot be read: domainInfo.status is then WARNING and domainInfo.error says why.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -980,7 +980,7 @@
                 },
                 "url": {
                     "type": "string",
-                    "description": "Registrable domain, for example example.com. Use the registered domain rather than a subdomain: a subdomain has no registration date of its own."
+                    "description": "Registered domain, for example example.com. A subdomain is accepted too, the registered domain it belongs to is then watched (domainInfo.domainForExpire)."
                 },
                 "isActive": {
                     "type": "boolean",
@@ -1182,13 +1182,13 @@
                     }
                 },
                 "notifyAfterAttempts": {
-                    "description": "New number of failed checks in a row that make the monitor down and send the alert (1-5). Not for SSL and DOMAIN monitors.",
+                    "description": "New number of failed checks in a row that make the monitor down and send the alert (1-5). The repeats follow at once, usually within a minute or two, whatever the frequency. Not for SSL and DOMAIN monitors.",
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5
                 },
                 "settings": {
-                    "description": "Settings of the monitor type, under the names get_monitor shows in httpInfo, apiInfo, pingInfo, portInfo, sslInfo and domainInfo. Pass only the ones to change. DOMAIN monitors have none.",
+                    "description": "Settings of the monitor type, under the names get_monitor shows in httpInfo, apiInfo, pingInfo, portInfo, sslInfo and domainInfo; checkMode stands at the top level of its answer. Pass only the ones to change. DOMAIN monitors have none.",
                     "type": "object",
                     "properties": {
                         "httpAllowedSuccessCodes": {
@@ -1262,7 +1262,7 @@
                                 "application/json",
                                 "application/ld+json"
                             ],
-                            "description": "Accept header of the request, with the same defaults."
+                            "description": "Accept header of the request, text/html by default for HTTP monitors and application/json for API ones."
                         },
                         "customHeaders": {
                             "type": "array",
@@ -1307,15 +1307,15 @@
                         },
                         "isCheckSsl": {
                             "type": "boolean",
-                            "description": "HTTP and API monitors. Watch the certificate of an https address too, off by default. A bad certificate then also fails the check itself."
+                            "description": "HTTP and API monitors. Watch the certificate of an https address too, off by default. A bad certificate then also fails the check itself. When off, any certificate is accepted, also an expired one or one issued for another name."
                         },
                         "isBasicSslCheck": {
                             "type": "boolean",
-                            "description": "HTTP, API and SSL monitors. True (default) checks that the certificate is valid and when it expires. False also checks the domain match and the OCSP status."
+                            "description": "HTTP, API and SSL monitors. True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services."
                         },
                         "isNotifySslExpire": {
                             "type": "boolean",
-                            "description": "HTTP and API monitors. With isCheckSsl: alert before the certificate expires, on by default."
+                            "description": "HTTP and API monitors. With isCheckSsl: alert 7 days before the certificate expires and on the last day, on by default."
                         },
                         "isCheckDomainExpire": {
                             "type": "boolean",
@@ -1323,7 +1323,7 @@
                         },
                         "isNotifyDomainExpire": {
                             "type": "boolean",
-                            "description": "HTTP and API monitors. With isCheckDomainExpire: alert before the domain expires, on by default."
+                            "description": "HTTP and API monitors. With isCheckDomainExpire: alert 14 days before the domain expires and on the last day, on by default."
                         },
                         "checkMode": {
                             "type": "string",
@@ -1331,7 +1331,7 @@
                                 "SIMPLE",
                                 "SYNTHETIC"
                             ],
-                            "description": "API monitors. SIMPLE (default) sends one request. SYNTHETIC posts requestBody to the url, reads the new record back with GET and removes it with DELETE; it fails if any of the three does. It writes to the real service, so the url must be one made for that."
+                            "description": "API monitors. SIMPLE (default) sends one request. SYNTHETIC posts requestBody to the url, reads the new record back with GET and removes it with DELETE; it fails if any of the three does. The id of the record is taken from the answer to the POST: \"id\", \"@id\" or the Location header; without them the record is looked up by the first field of requestBody. The code of the POST must be in apiAllowedSuccessCodes, so add 201 when the service answers with it. requestMethod cannot be set in this mode. It writes to the real service, so the url must be one made for that."
                         },
                         "apiAllowedSuccessCodes": {
                             "type": "array",
@@ -1354,7 +1354,7 @@
                         "authToken": {
                             "type": "string",
                             "maxLength": 1024,
-                            "description": "API monitors. Token for the \"Authorization: Bearer\" header, without the word Bearer. An empty text removes it."
+                            "description": "API monitors. Token for the \"Authorization: Bearer\" header, without the word Bearer. If a user name and password are set too, only the token is sent. An empty text removes it."
                         },
                         "pingProtocol": {
                             "type": "string",
@@ -1715,7 +1715,7 @@
     {
         "name": "get_incidents",
         "title": "Get incidents",
-        "description": "Read the downtime history of one monitor, oldest first, 1000 per page: when each outage began, when it ended and what the failure actually was, as the error text with the HTTP status where there was one. An outage without an end time is still going on, or the monitor was paused during it. This is the tool for \"what happened\" and \"how often does this break\". Response times around an outage are in get_stats_hourly.",
+        "description": "Read the downtime history of one monitor, oldest first, 1000 per page: when each outage began, when it ended and what the failure actually was, as the error text with the HTTP status where there was one. An outage without an end time is still going on, or the monitor was paused during it. This is the tool for \"what happened\" and \"how often does this break\". Response times around an outage are in get_stats_hourly. SSL and DOMAIN monitors have no incidents, and a failed certificate or domain expiry check does not open one by itself: see sslInfo and domainInfo in get_monitor.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1890,7 +1890,7 @@
     {
         "name": "get_notifications",
         "title": "Get notification history",
-        "description": "Read the alerts this account has sent, newest first, 10 per page, across email, Telegram, webhook and the web interface: which monitor, what happened, when, and through which channel. deliveryStatus says whether it got there: SENT, FAILED, SKIPPED (the email address is not confirmed) or PENDING, and is empty where the result was not kept; status is the kind of event, not the delivery. Use it to answer \"was I actually told about this outage\". A channel switched off for the whole account leaves no entries, whatever channels the monitor itself has, and an alert deleted in the dashboard is gone from here too. Covers the whole account, not one monitor.",
+        "description": "Read the alerts this account has sent, newest first, 10 per page, across email, Telegram, webhook and the web interface: which monitor, what happened, when, and through which channel. deliveryStatus says whether it got there: SENT, FAILED, SKIPPED (the email address is not confirmed) or PENDING, and is empty where the result was not kept; status is the kind of event, not the delivery. Use it to answer \"was I actually told about this outage\". A channel switched off for the whole account leaves no entries, whatever channels the monitor itself has, and an alert deleted in the dashboard is gone from here too. Covers the whole account, not one monitor. Filters can be combined.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1906,7 +1906,7 @@
                 },
                 "search": {
                     "type": "string",
-                    "description": "Return only alerts with this text in the title or the message, for instance a monitor name."
+                    "description": "Return only alerts with this text in the title, the message or the current name of the monitor, case ignored. A password in an address is not searched."
                 },
                 "isRead": {
                     "type": "boolean",
@@ -1920,7 +1920,7 @@
                         "WARNING",
                         "INFO"
                     ],
-                    "description": "Return only alerts of this kind: ERROR for an outage, SUCCESS for a recovery, WARNING for a certificate or domain close to expiry and for a valid certificate with a problem (self-signed, issued for another name, no OCSP status), INFO for the rest."
+                    "description": "Return only alerts of this kind: ERROR for an outage and for a certificate or domain that failed its check, SUCCESS for a recovery, WARNING for a certificate or domain close to expiry, for a certificate with a lesser problem (self-signed, from an unknown authority or issued for another name in the basic check, no OCSP status in the strict one) and for a domain whose expiry date cannot be read, INFO for reports and tests."
                 },
                 "deliveryStatus": {
                     "type": "string",
@@ -2106,7 +2106,7 @@
                         "object",
                         "null"
                     ],
-                    "description": "The webhook as update_webhook takes it, null when there is none."
+                    "description": "The webhook as update_webhook takes it, null when there is none. Its password, header values and a password in its url are shown as \"[redacted]\"."
                 },
                 "weeklyReport": {
                     "type": "boolean",
@@ -2147,7 +2147,7 @@
                 "emailAddress": {
                     "type": "string",
                     "maxLength": 180,
-                    "description": "Address for alerts and reports."
+                    "description": "Address for alerts and reports. It is used at once, without a confirmation, so a typo sends them elsewhere."
                 },
                 "telegramEnabled": {
                     "type": "boolean",
@@ -2209,7 +2209,7 @@
                         "object",
                         "null"
                     ],
-                    "description": "The webhook as update_webhook takes it, null when there is none."
+                    "description": "The webhook as update_webhook takes it, null when there is none. Its password, header values and a password in its url are shown as \"[redacted]\"."
                 },
                 "weeklyReport": {
                     "type": "boolean",
@@ -2275,7 +2275,7 @@
                 "url": {
                     "type": "string",
                     "maxLength": 261,
-                    "description": "Address to call, starting with http:// or https://. Required for a new webhook."
+                    "description": "Address to call, starting with http:// or https://. Required for a new webhook. A password in it is shown as \"[redacted]\", which keeps the stored one when it is sent back."
                 },
                 "requestMethod": {
                     "type": "string",
@@ -2370,7 +2370,7 @@
                         "object",
                         "null"
                     ],
-                    "description": "The webhook as update_webhook takes it, null when there is none."
+                    "description": "The webhook as update_webhook takes it, null when there is none. Its password, header values and a password in its url are shown as \"[redacted]\"."
                 },
                 "weeklyReport": {
                     "type": "boolean",
@@ -2475,7 +2475,7 @@
     {
         "name": "get_webhook_deliveries",
         "title": "Get webhook deliveries",
-        "description": "Read what was sent to the webhook, newest first, 30 per page: the time, the monitor (targetId), the method, the address and body as they went out, and the HTTP status that came back. An empty statusCode means there was no answer at all. This is the tool for a webhook that is silent: 404 or 410 usually means the receiving side deleted it.",
+        "description": "Read what was sent to the webhook, newest first, 30 per page: the time, the monitor (targetId), the method, the address and body as they went out, with passwords shown as \"[redacted]\", and the HTTP status that came back. An empty statusCode means there was no answer at all. This is the tool for a webhook that is silent: 404 or 410 usually means the receiving side deleted it.",
         "inputSchema": {
             "type": "object",
             "properties": {
