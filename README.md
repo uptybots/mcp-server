@@ -28,7 +28,7 @@ then run `/mcp`, pick **uptybots** and authenticate.
 **This package is the local alternative.** It runs on your own machine and
 authenticates with an API key instead of a browser sign-in - the right choice for
 MCP clients that cannot talk to remote servers, and for offline or self-contained
-setups. It exposes the same 16 tools and is not going away.
+setups. It exposes the same 29 tools and is not going away.
 
 ## Prerequisites
 
@@ -94,17 +94,18 @@ Then point the client at the checkout:
 }
 ```
 
-## Available Tools (16)
+## Available Tools (29)
 
 ### Read
 | Tool | Description |
 |------|-------------|
-| `list_monitors` | List all monitors with filters (type, status) |
+| `list_monitors` | List all monitors with filters (type, status, text in the name or address) |
 | `get_monitor` | Get monitor details by ID |
 | `get_incidents` | Get downtime incidents for a monitor |
 | `get_stats_hourly` | Uptime and response times in steps of about 45 minutes, kept for 45 days |
 | `get_stats_daily` | Uptime and response times in steps of 24 hours, kept for 400 days |
 | `get_notifications` | Notification history |
+| `get_status_badge` | Badges and widgets with the live state of a monitor |
 
 ### Create
 | Tool | Description |
@@ -112,17 +113,41 @@ Then point the client at the checkout:
 | `create_http_monitor` | Create HTTP/HTTPS monitor |
 | `create_api_monitor` | Create API endpoint monitor |
 | `create_ping_monitor` | Create ICMP ping monitor |
-| `create_port_monitor` | Create TCP port monitor |
+| `create_port_monitor` | Create TCP or UDP port monitor |
 | `create_ssl_monitor` | Create SSL certificate monitor |
 | `create_domain_monitor` | Create domain expiration monitor |
+| `duplicate_monitor` | Copy a monitor with all its settings |
 
 ### Manage
 | Tool | Description |
 |------|-------------|
-| `update_monitor` | Change the name, address, frequency or timeout; history stays |
+| `update_monitor` | Change the name, address, frequency, alert channels or any other setting; history stays |
 | `pause_monitor` | Pause a monitor |
 | `resume_monitor` | Resume a paused monitor |
+| `reset_monitor_statistics` | Erase the history and start counting from zero |
 | `delete_monitor` | Delete a monitor |
+
+The create tools and `update_monitor` take the same settings as the forms in the dashboard: request
+method, expected status codes, body, headers, authentication, redirects, IPv4 and IPv6, certificate
+and domain checks, alert channels and the number of failed checks before an alert.
+
+### Notifications
+| Tool | Description |
+|------|-------------|
+| `get_notification_settings` | Show which channels are on, the email address, Telegram, the webhook and the uptime reports |
+| `update_notification_settings` | Switch channels and uptime reports on or off, change the email address, disconnect Telegram |
+| `connect_telegram` | Get a personal link that connects a Telegram chat |
+| `update_webhook` | Set up or change the webhook: address, method, body, headers, kinds of events |
+| `delete_webhook` | Delete the webhook |
+| `send_test_notification` | Send a test message by email, Telegram or webhook |
+| `get_webhook_deliveries` | What was sent to the webhook and what it answered |
+| `resend_webhook` | Send an earlier webhook call again |
+| `mark_notifications_read` | Mark alerts as read or unread |
+| `delete_notifications` | Delete alerts from the history |
+
+Passwords, tokens and header values stored in monitors and the webhook are never shown to the
+assistant: it sees `[redacted]` in their place. No tool can reach the account password, login email,
+billing or API keys.
 
 ## Prompts (5)
 
