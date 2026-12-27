@@ -2,7 +2,7 @@
     {
         "name": "list_monitors",
         "title": "List monitors",
-        "description": "List the monitors on the account, newest first, 30 per page. Each entry carries the id needed by every other tool, plus name, url, type, current status, check frequency (not used by SSL and DOMAIN monitors, they keep their own schedule), the time of the next check (none while paused), the settings and results of its type (expected status codes, port and protocol, certificate and domain expiry dates) and the recent uptime percentage, statsInfo.periodUptime: over the last 24 hours, or over a week or a month for monitors checked once an hour or less often (statsInfo.periodSince says which). It is recalculated about every 45 minutes, so it lags behind the status after a recovery; SSL and DOMAIN monitors have none. Finds the id of a monitor known only by its name with search, and shows everything that is broken in one call when filtered by status \"down\". Filters can be combined. Returns an empty list rather than an error when nothing matches.",
+        "description": "List the monitors on the account, newest first, 30 per page. Each entry carries the id needed by every other tool, plus name, url, type, current status, check frequency (not used by SSL and DOMAIN monitors, they keep their own schedule), the time of the next check (none while paused), the settings and results of its type (expected status codes, port and protocol, certificate and domain expiry dates; get_monitor explains the statuses) and the recent uptime percentage, statsInfo.periodUptime: over the last 24 hours, or over a week or a month for monitors checked once an hour or less often (statsInfo.periodSince says which). It is recalculated about every 45 minutes, so it lags behind the status after a recovery; SSL and DOMAIN monitors have none. Finds the id of a monitor known only by its name with search, and shows everything that is broken in one call when filtered by status \"down\". Filters can be combined. Returns an empty list rather than an error when nothing matches.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -73,7 +73,7 @@
     {
         "name": "get_monitor",
         "title": "Get one monitor",
-        "description": "Read one monitor by its id: everything list_monitors returns for it, plus uptime over the last 7, 30 and 365 days: statsInfo.procUp7d and procDown7d are shares of the time it was being checked and add up to 100, procPaused7d is the share of the whole period it stood paused (the same for 30d and 365d; built from the daily statistics, so up to a day behind; SSL and DOMAIN monitors have none), the registered domain whose expiry is watched (domainInfo.domainForExpire), what is wrong with a certificate (sslInfo.error, isDomainMatch, ocspStatus, ocspMessage) and with a domain (domainInfo.error). statusSummary is the worst of the parts: httpInfo.status (apiInfo, pingInfo or portInfo for other types) says whether the target itself answers, sslInfo.status is the verdict on the certificate and domainInfo.status on the domain registration. domainInfo.status WARNING means that the expiry date cannot be read, and does not change statusSummary of an HTTP or API monitor. Expiry times are in UTC; 00:00:00 for a domain means that the registry gives only the date. While paused, the parts keep their last result. Passwords, tokens and header values are shown as \"[redacted]\", which keeps the stored value when it is sent back. Useful when the answer is about one known monitor: how it is configured, for instance whether a timeout is too tight or which port is actually being watched, or how reliable it has been over a month or a year. statsInfo.periodUptime is recalculated about every 45 minutes. statsInfo.logPeriod cuts the same period into ten parts, oldest first, and a part with any downtime in it reads DOWN, so after a recovery the newest one stays DOWN for a while.",
+        "description": "Read one monitor by its id: everything list_monitors returns for it, plus uptime over the last 7, 30 and 365 days: statsInfo.procUp7d and procDown7d are shares of the time it was being checked and add up to 100, procPaused7d is the share of the whole period it stood paused (the same for 30d and 365d; built from the daily statistics, so up to a day behind; SSL and DOMAIN monitors have none), the registered domain whose expiry is watched (domainInfo.domainForExpire), what is wrong with a certificate (sslInfo.error, isDomainMatch, ocspStatus, ocspMessage) and with a domain (domainInfo.error). statusSummary is the worst of the parts: httpInfo.status (apiInfo, pingInfo or portInfo for other types) says whether the target itself answers, sslInfo.status is the verdict on the certificate and domainInfo.status on the domain registration. domainInfo.status WARNING means only that the expiry date cannot be read, and does not change statusSummary of an HTTP or API monitor. statusExp in sslInfo and domainInfo is about the expiry date alone: GOOD, EXPIRING (up to 7 days left for a certificate, 14 for a domain), EXPIRING_TODAY (less than 24 hours) or EXPIRED, and empty when the date is not known or the alert about it is off. A date that is close makes statusSummary WARNING and leaves both status fields as they are. Expiry times are in UTC; 00:00:00 for a domain means that the registry gives only the date. While paused, the parts keep their last result. Passwords, tokens and header values are shown as \"[redacted]\", which keeps the stored value when it is sent back. Useful when the answer is about one known monitor: how it is configured, for instance whether a timeout is too tight or which port is actually being watched, or how reliable it has been over a month or a year. statsInfo.periodUptime is recalculated about every 45 minutes. statsInfo.logPeriod cuts the same period into ten parts, oldest first, and a part with any downtime in it reads DOWN, so after a recovery the newest one stays DOWN for a while.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -306,7 +306,7 @@
                         },
                         "isBasicSslCheck": {
                             "type": "boolean",
-                            "description": "True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services."
+                            "description": "With isCheckSsl, otherwise nothing is checked. True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services."
                         },
                         "isNotifySslExpire": {
                             "type": "boolean",
@@ -440,7 +440,7 @@
                                 "SIMPLE",
                                 "SYNTHETIC"
                             ],
-                            "description": "SIMPLE (default) sends one request. SYNTHETIC posts requestBody to the url, reads the new record back with GET and removes it with DELETE; the first step that fails ends the check and is named in the incident. After a POST answered with anything but 2xx nothing else is sent. The code of the POST must be in apiAllowedSuccessCodes, so add 201 when the service answers with it; with another 2xx code the monitor is down, but the record is still removed. The id of the record is taken from the answer to the POST: \"id\", \"@id\" or the Location header. Without them the record is looked up by the first field of requestBody and removed only when it is the only one found, so put a value there that no real record has. requestMethod cannot be set in this mode. It writes to the real service, so the url must be one made for that."
+                            "description": "SIMPLE (default) sends one request. SYNTHETIC posts requestBody to the url, reads the new record back with GET and removes it with DELETE; the first step that fails ends the check and is named in the incident. After a POST answered with anything but 2xx nothing else is sent. The code of the POST must be in apiAllowedSuccessCodes, so add 201 when the service answers with it; with another 2xx code the monitor is down, but the record is still removed. The id of the record is taken from the answer to the POST: \"id\", or the last part of the path in \"@id\" or in the Location header, a number or a UUID. Without them the record is looked up with GET by the first field of requestBody (?name=value), in a plain JSON array or in a list named member, hydra:member, items, data or results, and removed only when it is the only one found, so put a value there that no real record has. requestBody is required, requestMethod cannot be set in this mode. It writes to the real service, so the url must be one made for that."
                         },
                         "apiAllowedSuccessCodes": {
                             "type": "array",
@@ -545,7 +545,7 @@
                         },
                         "isBasicSslCheck": {
                             "type": "boolean",
-                            "description": "True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services."
+                            "description": "With isCheckSsl, otherwise nothing is checked. True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services."
                         },
                         "isNotifySslExpire": {
                             "type": "boolean",
@@ -869,7 +869,7 @@
     {
         "name": "create_ssl_monitor",
         "title": "Create SSL certificate monitor",
-        "description": "Watch a TLS certificate: whether it is valid, who issued it, and how many days remain before it expires. This is about the certificate, not about the site being reachable, which is what create_http_monitor covers. The result has two states: sslInfo.status is the verdict on the certificate (GOOD, WARNING or ERROR, with the reason in sslInfo.error), sslInfo.statusExp is about its expiry date. The certificate is checked about once a day and right after it expires; while the status is ERROR, every hour, or every 15 minutes when the server did not answer. The frequency shown for the monitor is not used. The alert about the expiry comes 7 days before it and again when less than 24 hours are left.",
+        "description": "Watch a TLS certificate: whether it is valid, who issued it, and how many days remain before it expires. This is about the certificate, not about the site being reachable, which is what create_http_monitor covers. The result has two states: sslInfo.status is the verdict on the certificate (GOOD, WARNING or ERROR, with the reason in sslInfo.error), sslInfo.statusExp is about its expiry date (GOOD, EXPIRING, EXPIRING_TODAY or EXPIRED). The certificate is checked about once a day and right after it expires; while the status is ERROR, every hour, or every 15 minutes when the server did not answer. The frequency shown for the monitor is not used. The alert about the expiry comes 7 days before it and again when less than 24 hours are left.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -969,7 +969,7 @@
     {
         "name": "create_domain_monitor",
         "title": "Create domain expiry monitor",
-        "description": "Watch a domain registration and report how long is left before it lapses, read from WHOIS. This catches the failure no uptime check can see: everything works perfectly right up to the day the domain expires. Distinct from create_ssl_monitor, which watches the certificate rather than the registration; the two expire on different dates and both are worth watching. The check runs on its own schedule, from once in three months while the date is far to once a day near it; the frequency shown for the monitor is not used. The alert comes 14 days before the expiry and again when less than 24 hours are left. For some zones, such as .de, .nl, .eu, .com.au and .gov.uk, the expiry date cannot be read: domainInfo.status is then WARNING and domainInfo.error says why.",
+        "description": "Watch a domain registration and report how long is left before it lapses, read from WHOIS. This catches the failure no uptime check can see: everything works perfectly right up to the day the domain expires. Distinct from create_ssl_monitor, which watches the certificate rather than the registration; the two expire on different dates and both are worth watching. The check runs on its own schedule, from once in three months while the date is far to once a day near it, once a day while the domain is not registered (status ERROR) or WHOIS does not answer, and once a week while its registry gives no readable date; the frequency shown for the monitor is not used. The alert comes 14 days before the expiry and again when less than 24 hours are left. For some zones, such as .de, .nl, .eu, .com.au and .gov.uk, the expiry date cannot be read: domainInfo.status is then WARNING and domainInfo.error says why.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1311,7 +1311,7 @@
                         },
                         "isBasicSslCheck": {
                             "type": "boolean",
-                            "description": "HTTP, API and SSL monitors. True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services."
+                            "description": "HTTP and API monitors with isCheckSsl, and SSL monitors. True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services."
                         },
                         "isNotifySslExpire": {
                             "type": "boolean",
@@ -1331,7 +1331,7 @@
                                 "SIMPLE",
                                 "SYNTHETIC"
                             ],
-                            "description": "API monitors. SIMPLE (default) sends one request. SYNTHETIC posts requestBody to the url, reads the new record back with GET and removes it with DELETE; the first step that fails ends the check and is named in the incident. After a POST answered with anything but 2xx nothing else is sent. The code of the POST must be in apiAllowedSuccessCodes, so add 201 when the service answers with it; with another 2xx code the monitor is down, but the record is still removed. The id of the record is taken from the answer to the POST: \"id\", \"@id\" or the Location header. Without them the record is looked up by the first field of requestBody and removed only when it is the only one found, so put a value there that no real record has. requestMethod cannot be set in this mode. It writes to the real service, so the url must be one made for that."
+                            "description": "API monitors. SIMPLE (default) sends one request. SYNTHETIC posts requestBody to the url, reads the new record back with GET and removes it with DELETE; the first step that fails ends the check and is named in the incident. After a POST answered with anything but 2xx nothing else is sent. The code of the POST must be in apiAllowedSuccessCodes, so add 201 when the service answers with it; with another 2xx code the monitor is down, but the record is still removed. The id of the record is taken from the answer to the POST: \"id\", or the last part of the path in \"@id\" or in the Location header, a number or a UUID. Without them the record is looked up with GET by the first field of requestBody (?name=value), in a plain JSON array or in a list named member, hydra:member, items, data or results, and removed only when it is the only one found, so put a value there that no real record has. requestBody is required, requestMethod cannot be set in this mode. It writes to the real service, so the url must be one made for that."
                         },
                         "apiAllowedSuccessCodes": {
                             "type": "array",
@@ -1890,7 +1890,7 @@
     {
         "name": "get_notifications",
         "title": "Get notification history",
-        "description": "Read the alerts this account has sent, newest first, 10 per page, across email, Telegram, webhook and the web interface: which monitor, what happened, when, and through which channel. deliveryStatus says whether it got there: SENT, FAILED, SKIPPED (the email address is not confirmed) or PENDING, and is empty where the result was not kept; status is the kind of event, not the delivery. Use it to answer \"was I actually told about this outage\". A channel switched off for the whole account leaves no entries, whatever channels the monitor itself has, and an alert deleted in the dashboard is gone from here too. Covers the whole account, not one monitor. Filters can be combined.",
+        "description": "Read the alerts this account has sent, newest first, 10 per page, across email, Telegram, webhook and the web interface: which monitor, what happened, when, and through which channel. deliveryStatus says whether it got there: SENT, FAILED, SKIPPED (an email not sent because the login email of the account is not confirmed, see emailConfirmed in get_notification_settings) or PENDING, and is empty where the result was not kept; status is the kind of event, not the delivery. Use it to answer \"was I actually told about this outage\". A channel switched off for the whole account leaves no entries, whatever channels the monitor itself has, and an alert deleted in the dashboard is gone from here too. Covers the whole account, not one monitor. Filters can be combined.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -2088,7 +2088,7 @@
                 },
                 "emailConfirmed": {
                     "type": "boolean",
-                    "description": "False until the owner confirms the account by the code from the email; no alert is emailed before that."
+                    "description": "Whether the login email of the account is confirmed; it says nothing about emailAddress, which needs no confirmation. False until the owner confirms the login email, and again after changing it. No alert or report is emailed while it is false, whatever emailAddress is."
                 },
                 "telegramEnabled": {
                     "type": "boolean",
@@ -2147,7 +2147,7 @@
                 "emailAddress": {
                     "type": "string",
                     "maxLength": 180,
-                    "description": "Address for alerts and reports. It is used at once, without a confirmation, so a typo sends them elsewhere."
+                    "description": "Address for alerts and reports. It needs no confirmation of its own and is used at once, so a typo sends them elsewhere."
                 },
                 "telegramEnabled": {
                     "type": "boolean",
@@ -2191,7 +2191,7 @@
                 },
                 "emailConfirmed": {
                     "type": "boolean",
-                    "description": "False until the owner confirms the account by the code from the email; no alert is emailed before that."
+                    "description": "Whether the login email of the account is confirmed; it says nothing about emailAddress, which needs no confirmation. False until the owner confirms the login email, and again after changing it. No alert or report is emailed while it is false, whatever emailAddress is."
                 },
                 "telegramEnabled": {
                     "type": "boolean",
@@ -2352,7 +2352,7 @@
                 },
                 "emailConfirmed": {
                     "type": "boolean",
-                    "description": "False until the owner confirms the account by the code from the email; no alert is emailed before that."
+                    "description": "Whether the login email of the account is confirmed; it says nothing about emailAddress, which needs no confirmation. False until the owner confirms the login email, and again after changing it. No alert or report is emailed while it is false, whatever emailAddress is."
                 },
                 "telegramEnabled": {
                     "type": "boolean",
@@ -2520,7 +2520,7 @@
     {
         "name": "resend_webhook",
         "title": "Resend a webhook",
-        "description": "Send one earlier webhook call again, to the address and with the settings the webhook has now, and return the answer. For calls lost while the receiving side was broken. It is recorded as a new delivery. Only works while the alert itself is still in get_notifications.",
+        "description": "Send one earlier webhook call again, to the address and with the settings the webhook has now, and return the answer. For calls lost while the receiving side was broken. It is recorded as a new delivery. Nothing is sent when the alert was deleted from get_notifications, when its monitor was deleted, or when the webhook does not take that kind of event (isOnOk, isOnWarning, isOnError).",
         "inputSchema": {
             "type": "object",
             "properties": {
