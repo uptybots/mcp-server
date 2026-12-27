@@ -14,7 +14,7 @@ import { TOOLS, getTool } from './lib/tools.js';
 const server = new McpServer({
   name: 'UptyBots',
   title: 'UptyBots',
-  version: '1.4.0',
+  version: '1.5.0',
 });
 
 // ─── TOOLS ────────────────────────────────────────────────────────

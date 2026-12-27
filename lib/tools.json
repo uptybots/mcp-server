@@ -2067,7 +2067,7 @@
     {
         "name": "get_notification_settings",
         "title": "Get notification settings",
-        "description": "Read how the account is notified: which channels are on, the email address, whether a Telegram chat is connected, the webhook with its request and the kinds of events it takes, and the uptime reports. These switches apply to every monitor: an alert goes out through a channel only when it is on here and in notificationChannels of the monitor. Alerts in the dashboard cannot be switched off here. Useful when someone was not told about an outage.",
+        "description": "Read how the account is notified: which channels are on, the email address, whether a Telegram chat is connected, the webhook with its request and the kinds of events it takes, and the uptime reports. These switches apply to every monitor: an alert goes out through a channel only when it is on here and in notificationChannels of the monitor. Alerts in the dashboard cannot be switched off here. emailConfirmed is about the login email of the account: while it is false, no alert or report is emailed, whatever emailAddress is. Useful when someone was not told about an outage.",
         "inputSchema": {
             "type": "object",
             "properties": {},
