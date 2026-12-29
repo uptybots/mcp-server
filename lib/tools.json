@@ -2,7 +2,7 @@
     {
         "name": "list_monitors",
         "title": "List monitors",
-        "description": "List the monitors on the account, newest first, 30 per page. Each entry carries the id needed by every other tool, plus name, url, type, current status, check frequency (not used by SSL and DOMAIN monitors, they keep their own schedule), the time of the next check (none while paused), the settings and results of its type (expected status codes, port and protocol, certificate and domain expiry dates; get_monitor explains the statuses) and the recent uptime percentage, statsInfo.periodUptime: over the last 24 hours, or over a week or a month for monitors checked once an hour or less often (statsInfo.periodSince says which). It is recalculated about every 45 minutes, so it lags behind the status after a recovery; SSL and DOMAIN monitors have none. Finds the id of a monitor known only by its name with search, and shows everything that is broken in one call when filtered by status \"down\". Filters can be combined. Returns an empty list rather than an error when nothing matches.",
+        "description": "List the monitors on the account, newest first, 30 per page. Each entry carries the id needed by every other tool, plus name, url, type, tags, current status, check frequency (not used by SSL, DOMAIN and HEARTBEAT monitors, they keep their own schedule), the time of the next check (none while paused), the settings and results of its type (expected status codes, port and protocol, certificate and domain expiry dates, the period and the last signal of a heartbeat; get_monitor explains the statuses) and the recent uptime percentage, statsInfo.periodUptime: over the last 24 hours, or over a week or a month for monitors checked once an hour or less often (statsInfo.periodSince says which). It is recalculated about every 45 minutes, so it lags behind the status after a recovery; SSL and DOMAIN monitors have none. Finds the id of a monitor known only by its name with search, and shows everything that is broken in one call when filtered by status \"down\". Filters can be combined. Returns an empty list rather than an error when nothing matches.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -14,7 +14,8 @@
                         "API",
                         "SSL",
                         "DOMAIN",
-                        "PORT"
+                        "PORT",
+                        "HEARTBEAT"
                     ],
                     "description": "Return only monitors of this type. Omit for all types."
                 },
@@ -26,7 +27,12 @@
                         "paused",
                         "pending"
                     ],
-                    "description": "Return only monitors in this state. \"up\" includes monitors with a warning, such as a certificate close to expiry; \"down\" also includes a monitor whose certificate or domain check failed while the site itself answers; \"pending\" means created but not yet checked; \"paused\" means checking is switched off, so it is neither up nor down."
+                    "description": "Return only monitors in this state. \"up\" includes monitors with a warning, such as a certificate close to expiry or a slow response; \"down\" also includes a monitor whose certificate or domain check failed while the site itself answers; \"pending\" means created but not yet checked, or a heartbeat waiting for its first signal; \"paused\" means checking is switched off, by hand or by a maintenance window (isInMaintenance), so it is neither up nor down."
+                },
+                "tag": {
+                    "type": "string",
+                    "maxLength": 30,
+                    "description": "Return only monitors that carry this tag, letter case ignored. list_tags shows the tags of the account."
                 },
                 "search": {
                     "type": "string",
@@ -73,7 +79,7 @@
     {
         "name": "get_monitor",
         "title": "Get one monitor",
-        "description": "Read one monitor by its id: everything list_monitors returns for it, plus uptime over the last 7, 30 and 365 days: statsInfo.procUp7d and procDown7d are shares of the time it was being checked and add up to 100, procPaused7d is the share of the whole period it stood paused (the same for 30d and 365d; built from the daily statistics, so up to a day behind; SSL and DOMAIN monitors have none), the registered domain whose expiry is watched (domainInfo.domainForExpire), what is wrong with a certificate (sslInfo.error, isDomainMatch, ocspStatus, ocspMessage) and with a domain (domainInfo.error). statusSummary is the worst of the parts: httpInfo.status (apiInfo, pingInfo or portInfo for other types) says whether the target itself answers, sslInfo.status is the verdict on the certificate and domainInfo.status on the domain registration. domainInfo.status WARNING means only that the expiry date cannot be read, and does not change statusSummary of an HTTP or API monitor. statusExp in sslInfo and domainInfo is about the expiry date alone: GOOD, EXPIRING (up to 7 days left for a certificate, 14 for a domain), EXPIRING_TODAY (less than 24 hours) or EXPIRED, and empty when the date is not known or the alert about it is off. A date that is close makes statusSummary WARNING and leaves both status fields as they are. Expiry times are in UTC; 00:00:00 for a domain means that the registry gives only the date. While paused, the parts keep their last result. Passwords, tokens and header values are shown as \"[redacted]\", which keeps the stored value when it is sent back. Useful when the answer is about one known monitor: how it is configured, for instance whether a timeout is too tight or which port is actually being watched, or how reliable it has been over a month or a year. statsInfo.periodUptime is recalculated about every 45 minutes. statsInfo.logPeriod cuts the same period into ten parts, oldest first, and a part with any downtime in it reads DOWN, so after a recovery the newest one stays DOWN for a while.",
+        "description": "Read one monitor by its id: everything list_monitors returns for it, plus uptime over the last 7, 30 and 365 days: statsInfo.procUp7d and procDown7d are shares of the time it was being checked and add up to 100, procPaused7d is the share of the whole period it stood paused (the same for 30d and 365d; built from the daily statistics, so up to a day behind; SSL and DOMAIN monitors have none), the registered domain whose expiry is watched (domainInfo.domainForExpire), what is wrong with a certificate (sslInfo.error, isDomainMatch, ocspStatus, ocspMessage) and with a domain (domainInfo.error). statusSummary is the worst of the parts: httpInfo.status (apiInfo, pingInfo, portInfo or heartbeatInfo for other types) says whether the target itself answers, sslInfo.status is the verdict on the certificate and domainInfo.status on the domain registration. domainInfo.status WARNING means only that the expiry date cannot be read, and does not change statusSummary of an HTTP or API monitor. statusExp in sslInfo and domainInfo is about the expiry date alone: GOOD, EXPIRING (no more days left than warnDays of the same part, which is 7 for a certificate and 14 for a domain unless it was changed), EXPIRING_TODAY (less than 24 hours) or EXPIRED, and empty when the date is not known or the alert about it is off. A date that is close makes statusSummary WARNING and leaves both status fields as they are. Expiry times are in UTC; 00:00:00 for a domain means that the registry gives only the date. isSlow true means that the target answers, but slower than slowThreshold milliseconds, which also makes statusSummary WARNING. isInMaintenance true means that the monitor stands paused by a maintenance window until maintenanceUntil. For a HEARTBEAT monitor url is the address its job has to call, heartbeatInfo.status is UP, DOWN or PAUSED and empty while the first signal is awaited, lastSignalAt is the last signal and deadlineAt the moment the monitor goes down unless a new one comes. While paused, the parts keep their last result. Passwords, tokens and header values are shown as \"[redacted]\", which keeps the stored value when it is sent back. Useful when the answer is about one known monitor: how it is configured, for instance whether a timeout is too tight or which port is actually being watched, or how reliable it has been over a month or a year. statsInfo.periodUptime is recalculated about every 45 minutes. statsInfo.logPeriod cuts the same period into ten parts, oldest first, and a part with any downtime in it reads DOWN, so after a recovery the newest one stays DOWN for a while.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -109,7 +115,8 @@
                         "API",
                         "SSL",
                         "DOMAIN",
-                        "PORT"
+                        "PORT",
+                        "HEARTBEAT"
                     ]
                 },
                 "statusSummary": {
@@ -131,6 +138,45 @@
         },
         "annotations": {
             "title": "Get one monitor",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "list_tags",
+        "title": "List tags",
+        "description": "List the tags used on the account, in alphabetical order, each with the number of monitors that carry it. A tag exists while at least one monitor carries it: tags are put on monitors by the create tools, update_monitor and bulk_update_monitors, and there is nothing to create or delete here. Shows what list_monitors can be filtered by and which tag a status page can take.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    },
+                    "description": "The rows on this page."
+                },
+                "totalItems": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "description": "Total across all pages, not just this one."
+                }
+            },
+            "required": [
+                "items"
+            ]
+        },
+        "annotations": {
+            "title": "List tags",
             "readOnlyHint": true,
             "destructiveHint": false,
             "idempotentHint": true,
@@ -187,6 +233,76 @@
                     "minimum": 1,
                     "maximum": 5,
                     "description": "How many failed checks in a row make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms. The repeats follow at once, usually within a minute or two, whatever the frequency, so a higher number does not delay the alert by hours."
+                },
+                "tags": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string",
+                        "maxLength": 30
+                    },
+                    "description": "Labels of the monitor, up to 10, each up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. A tag filters list_monitors and picks the monitors a status page shows. Letter case is ignored, and a tag the account already has keeps its spelling. None by default."
+                },
+                "slowThreshold": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60000,
+                    "description": "Alert when the target answers, but slower than this many milliseconds (50-60000). Three checks in a row over the limit make statusSummary WARNING with isSlow true and send a \"Slow response\" alert; three in a row within it end that with another alert. The time is the one get_stats_hourly reports: to the first byte for HTTP and API, the round trip for PING. 0 switches the alert off, which is the default."
+                },
+                "maintenance": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "type": {
+                                "type": "string",
+                                "enum": [
+                                    "once",
+                                    "weekly"
+                                ],
+                                "description": "once: one window between from and until. weekly: a window that repeats on days at time for duration minutes."
+                            },
+                            "from": {
+                                "type": "string",
+                                "description": "once: the start, a date with a time and an offset, for example 2027-01-10T02:00:00+00:00."
+                            },
+                            "until": {
+                                "type": "string",
+                                "description": "once: the end in the same form, from 5 minutes to 31 days after the start."
+                            },
+                            "days": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 7,
+                                "items": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 7
+                                },
+                                "description": "weekly: the week days it starts on, 1 (Monday) to 7 (Sunday). All seven mean every day."
+                            },
+                            "time": {
+                                "type": "string",
+                                "description": "weekly: the start as HH:MM in the timezone, for example 02:00."
+                            },
+                            "duration": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 1380,
+                                "description": "weekly: the length in minutes, from 5 to 1380 (23 hours)."
+                            },
+                            "timezone": {
+                                "type": "string",
+                                "description": "weekly: a name such as Europe/Kyiv or UTC. The window keeps its local hour when the clocks change."
+                            }
+                        },
+                        "required": [
+                            "type"
+                        ],
+                        "additionalProperties": false
+                    },
+                    "description": "Maintenance windows, up to 5: the time when the monitor is not checked. While a window is open the monitor stands paused with isInMaintenance true, sends no alerts, and that time counts as paused in the statistics; it is checked again by itself when the window ends. maintenanceFrom and maintenanceUntil in the answer are the window that is open or comes next, in UTC. A monitor paused by hand stays paused after the window. None by default."
                 },
                 "settings": {
                     "description": "Everything else the check can do. Pass only what differs from the defaults.",
@@ -310,7 +426,13 @@
                         },
                         "isNotifySslExpire": {
                             "type": "boolean",
-                            "description": "With isCheckSsl: alert 7 days before the certificate expires and when less than 24 hours are left, on by default."
+                            "description": "With isCheckSsl: alert before the certificate expires, 7 days ahead or as sslWarnDays says, and when less than 24 hours are left, on by default."
+                        },
+                        "sslWarnDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 90,
+                            "description": "With isCheckSsl and isNotifySslExpire. How many days before the certificate expires the alert comes (1-90, default 7). get_monitor shows it as sslInfo.warnDays."
                         },
                         "isCheckDomainExpire": {
                             "type": "boolean",
@@ -318,7 +440,13 @@
                         },
                         "isNotifyDomainExpire": {
                             "type": "boolean",
-                            "description": "With isCheckDomainExpire: alert 14 days before the domain expires and when less than 24 hours are left, on by default."
+                            "description": "With isCheckDomainExpire: alert before the domain expires, 14 days ahead or as domainWarnDays says, and when less than 24 hours are left, on by default."
+                        },
+                        "domainWarnDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 90,
+                            "description": "With isCheckDomainExpire and isNotifyDomainExpire. How many days before the domain expires the alert comes (1-90, default 14). get_monitor shows it as domainInfo.warnDays."
                         }
                     },
                     "additionalProperties": false
@@ -351,7 +479,8 @@
                         "API",
                         "SSL",
                         "DOMAIN",
-                        "PORT"
+                        "PORT",
+                        "HEARTBEAT"
                     ]
                 },
                 "statusSummary": {
@@ -429,6 +558,76 @@
                     "minimum": 1,
                     "maximum": 5,
                     "description": "How many failed checks in a row make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms. The repeats follow at once, usually within a minute or two, whatever the frequency, so a higher number does not delay the alert by hours."
+                },
+                "tags": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string",
+                        "maxLength": 30
+                    },
+                    "description": "Labels of the monitor, up to 10, each up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. A tag filters list_monitors and picks the monitors a status page shows. Letter case is ignored, and a tag the account already has keeps its spelling. None by default."
+                },
+                "slowThreshold": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60000,
+                    "description": "Alert when the target answers, but slower than this many milliseconds (50-60000). Three checks in a row over the limit make statusSummary WARNING with isSlow true and send a \"Slow response\" alert; three in a row within it end that with another alert. The time is the one get_stats_hourly reports: to the first byte for HTTP and API, the round trip for PING. 0 switches the alert off, which is the default."
+                },
+                "maintenance": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "type": {
+                                "type": "string",
+                                "enum": [
+                                    "once",
+                                    "weekly"
+                                ],
+                                "description": "once: one window between from and until. weekly: a window that repeats on days at time for duration minutes."
+                            },
+                            "from": {
+                                "type": "string",
+                                "description": "once: the start, a date with a time and an offset, for example 2027-01-10T02:00:00+00:00."
+                            },
+                            "until": {
+                                "type": "string",
+                                "description": "once: the end in the same form, from 5 minutes to 31 days after the start."
+                            },
+                            "days": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 7,
+                                "items": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 7
+                                },
+                                "description": "weekly: the week days it starts on, 1 (Monday) to 7 (Sunday). All seven mean every day."
+                            },
+                            "time": {
+                                "type": "string",
+                                "description": "weekly: the start as HH:MM in the timezone, for example 02:00."
+                            },
+                            "duration": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 1380,
+                                "description": "weekly: the length in minutes, from 5 to 1380 (23 hours)."
+                            },
+                            "timezone": {
+                                "type": "string",
+                                "description": "weekly: a name such as Europe/Kyiv or UTC. The window keeps its local hour when the clocks change."
+                            }
+                        },
+                        "required": [
+                            "type"
+                        ],
+                        "additionalProperties": false
+                    },
+                    "description": "Maintenance windows, up to 5: the time when the monitor is not checked. While a window is open the monitor stands paused with isInMaintenance true, sends no alerts, and that time counts as paused in the statistics; it is checked again by itself when the window ends. maintenanceFrom and maintenanceUntil in the answer are the window that is open or comes next, in UTC. A monitor paused by hand stays paused after the window. None by default."
                 },
                 "settings": {
                     "description": "Everything else the check can do. Pass only what differs from the defaults.",
@@ -549,7 +748,13 @@
                         },
                         "isNotifySslExpire": {
                             "type": "boolean",
-                            "description": "With isCheckSsl: alert 7 days before the certificate expires and when less than 24 hours are left, on by default."
+                            "description": "With isCheckSsl: alert before the certificate expires, 7 days ahead or as sslWarnDays says, and when less than 24 hours are left, on by default."
+                        },
+                        "sslWarnDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 90,
+                            "description": "With isCheckSsl and isNotifySslExpire. How many days before the certificate expires the alert comes (1-90, default 7). get_monitor shows it as sslInfo.warnDays."
                         },
                         "isCheckDomainExpire": {
                             "type": "boolean",
@@ -557,7 +762,13 @@
                         },
                         "isNotifyDomainExpire": {
                             "type": "boolean",
-                            "description": "With isCheckDomainExpire: alert 14 days before the domain expires and when less than 24 hours are left, on by default."
+                            "description": "With isCheckDomainExpire: alert before the domain expires, 14 days ahead or as domainWarnDays says, and when less than 24 hours are left, on by default."
+                        },
+                        "domainWarnDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 90,
+                            "description": "With isCheckDomainExpire and isNotifyDomainExpire. How many days before the domain expires the alert comes (1-90, default 14). get_monitor shows it as domainInfo.warnDays."
                         }
                     },
                     "additionalProperties": false
@@ -590,7 +801,8 @@
                         "API",
                         "SSL",
                         "DOMAIN",
-                        "PORT"
+                        "PORT",
+                        "HEARTBEAT"
                     ]
                 },
                 "statusSummary": {
@@ -663,6 +875,76 @@
                     "maximum": 5,
                     "description": "How many failed checks in a row make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms. The repeats follow at once, usually within a minute or two, whatever the frequency, so a higher number does not delay the alert by hours."
                 },
+                "tags": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string",
+                        "maxLength": 30
+                    },
+                    "description": "Labels of the monitor, up to 10, each up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. A tag filters list_monitors and picks the monitors a status page shows. Letter case is ignored, and a tag the account already has keeps its spelling. None by default."
+                },
+                "slowThreshold": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60000,
+                    "description": "Alert when the target answers, but slower than this many milliseconds (50-60000). Three checks in a row over the limit make statusSummary WARNING with isSlow true and send a \"Slow response\" alert; three in a row within it end that with another alert. The time is the one get_stats_hourly reports: to the first byte for HTTP and API, the round trip for PING. 0 switches the alert off, which is the default."
+                },
+                "maintenance": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "type": {
+                                "type": "string",
+                                "enum": [
+                                    "once",
+                                    "weekly"
+                                ],
+                                "description": "once: one window between from and until. weekly: a window that repeats on days at time for duration minutes."
+                            },
+                            "from": {
+                                "type": "string",
+                                "description": "once: the start, a date with a time and an offset, for example 2027-01-10T02:00:00+00:00."
+                            },
+                            "until": {
+                                "type": "string",
+                                "description": "once: the end in the same form, from 5 minutes to 31 days after the start."
+                            },
+                            "days": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 7,
+                                "items": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 7
+                                },
+                                "description": "weekly: the week days it starts on, 1 (Monday) to 7 (Sunday). All seven mean every day."
+                            },
+                            "time": {
+                                "type": "string",
+                                "description": "weekly: the start as HH:MM in the timezone, for example 02:00."
+                            },
+                            "duration": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 1380,
+                                "description": "weekly: the length in minutes, from 5 to 1380 (23 hours)."
+                            },
+                            "timezone": {
+                                "type": "string",
+                                "description": "weekly: a name such as Europe/Kyiv or UTC. The window keeps its local hour when the clocks change."
+                            }
+                        },
+                        "required": [
+                            "type"
+                        ],
+                        "additionalProperties": false
+                    },
+                    "description": "Maintenance windows, up to 5: the time when the monitor is not checked. While a window is open the monitor stands paused with isInMaintenance true, sends no alerts, and that time counts as paused in the statistics; it is checked again by itself when the window ends. maintenanceFrom and maintenanceUntil in the answer are the window that is open or comes next, in UTC. A monitor paused by hand stays paused after the window. None by default."
+                },
                 "settings": {
                     "description": "How the host is reached. Pass only what differs from the defaults.",
                     "type": "object",
@@ -714,7 +996,8 @@
                         "API",
                         "SSL",
                         "DOMAIN",
-                        "PORT"
+                        "PORT",
+                        "HEARTBEAT"
                     ]
                 },
                 "statusSummary": {
@@ -795,6 +1078,70 @@
                     "maximum": 5,
                     "description": "How many failed checks in a row make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms. The repeats follow at once, usually within a minute or two, whatever the frequency, so a higher number does not delay the alert by hours."
                 },
+                "tags": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string",
+                        "maxLength": 30
+                    },
+                    "description": "Labels of the monitor, up to 10, each up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. A tag filters list_monitors and picks the monitors a status page shows. Letter case is ignored, and a tag the account already has keeps its spelling. None by default."
+                },
+                "maintenance": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "type": {
+                                "type": "string",
+                                "enum": [
+                                    "once",
+                                    "weekly"
+                                ],
+                                "description": "once: one window between from and until. weekly: a window that repeats on days at time for duration minutes."
+                            },
+                            "from": {
+                                "type": "string",
+                                "description": "once: the start, a date with a time and an offset, for example 2027-01-10T02:00:00+00:00."
+                            },
+                            "until": {
+                                "type": "string",
+                                "description": "once: the end in the same form, from 5 minutes to 31 days after the start."
+                            },
+                            "days": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 7,
+                                "items": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 7
+                                },
+                                "description": "weekly: the week days it starts on, 1 (Monday) to 7 (Sunday). All seven mean every day."
+                            },
+                            "time": {
+                                "type": "string",
+                                "description": "weekly: the start as HH:MM in the timezone, for example 02:00."
+                            },
+                            "duration": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 1380,
+                                "description": "weekly: the length in minutes, from 5 to 1380 (23 hours)."
+                            },
+                            "timezone": {
+                                "type": "string",
+                                "description": "weekly: a name such as Europe/Kyiv or UTC. The window keeps its local hour when the clocks change."
+                            }
+                        },
+                        "required": [
+                            "type"
+                        ],
+                        "additionalProperties": false
+                    },
+                    "description": "Maintenance windows, up to 5: the time when the monitor is not checked. While a window is open the monitor stands paused with isInMaintenance true, sends no alerts, and that time counts as paused in the statistics; it is checked again by itself when the window ends. maintenanceFrom and maintenanceUntil in the answer are the window that is open or comes next, in UTC. A monitor paused by hand stays paused after the window. None by default."
+                },
                 "settings": {
                     "description": "How the host is reached. Pass only what differs from the defaults.",
                     "type": "object",
@@ -838,7 +1185,8 @@
                         "API",
                         "SSL",
                         "DOMAIN",
-                        "PORT"
+                        "PORT",
+                        "HEARTBEAT"
                     ]
                 },
                 "statusSummary": {
@@ -869,7 +1217,7 @@
     {
         "name": "create_ssl_monitor",
         "title": "Create SSL certificate monitor",
-        "description": "Watch a TLS certificate: whether it is valid, who issued it, and how many days remain before it expires. This is about the certificate, not about the site being reachable, which is what create_http_monitor covers. The result has two states: sslInfo.status is the verdict on the certificate (GOOD, WARNING or ERROR, with the reason in sslInfo.error), sslInfo.statusExp is about its expiry date (GOOD, EXPIRING, EXPIRING_TODAY or EXPIRED). The certificate is checked about once a day and right after it expires; while the status is ERROR, every hour, or every 15 minutes when the server did not answer. The frequency shown for the monitor is not used. The alert about the expiry comes 7 days before it and again when less than 24 hours are left.",
+        "description": "Watch a TLS certificate: whether it is valid, who issued it, and how many days remain before it expires. This is about the certificate, not about the site being reachable, which is what create_http_monitor covers. The result has two states: sslInfo.status is the verdict on the certificate (GOOD, WARNING or ERROR, with the reason in sslInfo.error), sslInfo.statusExp is about its expiry date (GOOD, EXPIRING, EXPIRING_TODAY or EXPIRED). The certificate is checked about once a day and right after it expires; while the status is ERROR, every hour, or every 15 minutes when the server did not answer. The frequency shown for the monitor is not used. The alert about the expiry comes 7 days before it, or as many as settings.sslWarnDays says, and again when less than 24 hours are left.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -899,13 +1247,28 @@
                     },
                     "description": "Where alerts of this monitor go; WEB is the list in the dashboard. All four by default, an empty list silences the monitor. A channel also has to be on for the account, see get_notification_settings."
                 },
+                "tags": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string",
+                        "maxLength": 30
+                    },
+                    "description": "Labels of the monitor, up to 10, each up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. A tag filters list_monitors and picks the monitors a status page shows. Letter case is ignored, and a tag the account already has keeps its spelling. None by default."
+                },
                 "settings": {
-                    "description": "How the certificate is checked.",
+                    "description": "How the certificate is checked and how early the alert comes.",
                     "type": "object",
                     "properties": {
                         "isBasicSslCheck": {
                             "type": "boolean",
                             "description": "True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services."
+                        },
+                        "sslWarnDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 90,
+                            "description": "How many days before the certificate expires the alert comes (1-90, default 7). get_monitor shows it as sslInfo.warnDays."
                         }
                     },
                     "additionalProperties": false
@@ -938,7 +1301,8 @@
                         "API",
                         "SSL",
                         "DOMAIN",
-                        "PORT"
+                        "PORT",
+                        "HEARTBEAT"
                     ]
                 },
                 "statusSummary": {
@@ -969,7 +1333,7 @@
     {
         "name": "create_domain_monitor",
         "title": "Create domain expiry monitor",
-        "description": "Watch a domain registration and report how long is left before it lapses, read from WHOIS. This catches the failure no uptime check can see: everything works perfectly right up to the day the domain expires. Distinct from create_ssl_monitor, which watches the certificate rather than the registration; the two expire on different dates and both are worth watching. The check runs on its own schedule, from once in three months while the date is far to once a day near it, once a day while the domain is not registered (status ERROR) or WHOIS does not answer, and once a week while its registry gives no readable date; the frequency shown for the monitor is not used. The alert comes 14 days before the expiry and again when less than 24 hours are left. For some zones, such as .de, .nl, .eu, .com.au and .gov.uk, the expiry date cannot be read: domainInfo.status is then WARNING and domainInfo.error says why.",
+        "description": "Watch a domain registration and report how long is left before it lapses, read from WHOIS. This catches the failure no uptime check can see: everything works perfectly right up to the day the domain expires. Distinct from create_ssl_monitor, which watches the certificate rather than the registration; the two expire on different dates and both are worth watching. The check runs on its own schedule, from once in three months while the date is far to once a day near it, once a day while the domain is not registered (status ERROR) or WHOIS does not answer, and once a week while its registry gives no readable date; the frequency shown for the monitor is not used. The alert comes 14 days before the expiry, or as many as settings.domainWarnDays says, and again when less than 24 hours are left. For some zones, such as .de, .nl, .eu, .com.au and .gov.uk, the expiry date cannot be read: domainInfo.status is then WARNING and domainInfo.error says why.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -998,6 +1362,28 @@
                         ]
                     },
                     "description": "Where alerts of this monitor go; WEB is the list in the dashboard. All four by default, an empty list silences the monitor. A channel also has to be on for the account, see get_notification_settings."
+                },
+                "tags": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string",
+                        "maxLength": 30
+                    },
+                    "description": "Labels of the monitor, up to 10, each up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. A tag filters list_monitors and picks the monitors a status page shows. Letter case is ignored, and a tag the account already has keeps its spelling. None by default."
+                },
+                "settings": {
+                    "description": "How early the alert comes.",
+                    "type": "object",
+                    "properties": {
+                        "domainWarnDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 90,
+                            "description": "How many days before the domain expires the alert comes (1-90, default 14). get_monitor shows it as domainInfo.warnDays."
+                        }
+                    },
+                    "additionalProperties": false
                 }
             },
             "required": [
@@ -1027,7 +1413,8 @@
                         "API",
                         "SSL",
                         "DOMAIN",
-                        "PORT"
+                        "PORT",
+                        "HEARTBEAT"
                     ]
                 },
                 "statusSummary": {
@@ -1056,9 +1443,115 @@
         }
     },
     {
+        "name": "create_heartbeat_monitor",
+        "title": "Create heartbeat monitor",
+        "description": "Watch a job that has to run on time, such as a cron task, a backup or a queue worker. The job calls the address of the monitor after each run, and the monitor goes down when no call came for period plus grace minutes. Nothing is checked from outside, so it also fits machines no probe can reach. The answer carries the address in url: the job requests it with GET, HEAD or POST, for example with curl at the end of the crontab line, and gets the text OK. A new monitor waits for the first signal as PENDING and cannot go down before it; a signal while it is down brings it up within seconds and ends the incident. Whoever knows the address can send signals, so it belongs only in the job. While the monitor is paused the address answers \"paused\" and the signals are not counted.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "maxLength": 50,
+                    "description": "Label shown in the dashboard and in alerts, up to 50 characters. Something recognisable months later beats the bare hostname."
+                },
+                "period": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 44640,
+                    "description": "How often the job runs, in minutes (1-44640, which is 31 days; default 1440, once a day)."
+                },
+                "grace": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10080,
+                    "description": "How late a signal may be, in minutes, before the monitor goes down and the alert is sent (1-10080, which is 7 days; default 60)."
+                },
+                "isActive": {
+                    "type": "boolean",
+                    "description": "Start monitoring immediately (default true)"
+                },
+                "notificationChannels": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "WEB",
+                            "EMAIL",
+                            "TELEGRAM",
+                            "WEBHOOK"
+                        ]
+                    },
+                    "description": "Where alerts of this monitor go; WEB is the list in the dashboard. All four by default, an empty list silences the monitor. A channel also has to be on for the account, see get_notification_settings."
+                },
+                "tags": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string",
+                        "maxLength": 30
+                    },
+                    "description": "Labels of the monitor, up to 10, each up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. A tag filters list_monitors and picks the monitors a status page shows. Letter case is ignored, and a tag the account already has keeps its spelling. None by default."
+                }
+            },
+            "required": [
+                "name"
+            ],
+            "additionalProperties": false
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "description": "Monitor id, used by every other tool."
+                },
+                "name": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "PING",
+                        "HTTP",
+                        "API",
+                        "SSL",
+                        "DOMAIN",
+                        "PORT",
+                        "HEARTBEAT"
+                    ]
+                },
+                "statusSummary": {
+                    "type": "string",
+                    "description": "Current state: GOOD, WARNING, ERROR, PAUSED or PENDING. PENDING means no confirmed result yet: the first check usually runs within a minute or two of creation, and a monitor that fails from the start becomes ERROR only after several probes agree."
+                },
+                "frequency": {
+                    "type": "integer",
+                    "description": "Check interval in minutes."
+                },
+                "isActive": {
+                    "type": "boolean",
+                    "description": "False while the monitor is paused."
+                }
+            },
+            "required": [
+                "id"
+            ]
+        },
+        "annotations": {
+            "title": "Create heartbeat monitor",
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true
+        }
+    },
+    {
         "name": "duplicate_monitor",
         "title": "Duplicate monitor",
-        "description": "Create another monitor of the same type with all the settings of an existing one, including the password, token and headers no tool shows. Saves repeating the settings when several addresses are watched the same way; with another url they are sent to that new address. History, incidents and statistics are not copied. The new monitor counts towards the monitor limit of the account.",
+        "description": "Create another monitor of the same type with all the settings of an existing one, including the password, token and headers no tool shows. Saves repeating the settings when several addresses are watched the same way; with another url they are sent to that new address. Tags, maintenance windows and the slow response limit are copied too. History, incidents and statistics are not. A copy of a HEARTBEAT monitor gets an address of its own. The new monitor counts towards the monitor limit of the account.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1074,7 +1567,7 @@
                 },
                 "url": {
                     "type": "string",
-                    "description": "Address of the new monitor in the format of its type. The same address by default."
+                    "description": "Address of the new monitor in the format of its type. The same address by default. Not for HEARTBEAT monitors."
                 },
                 "isActive": {
                     "type": "boolean",
@@ -1107,7 +1600,8 @@
                         "API",
                         "SSL",
                         "DOMAIN",
-                        "PORT"
+                        "PORT",
+                        "HEARTBEAT"
                     ]
                 },
                 "statusSummary": {
@@ -1138,7 +1632,7 @@
     {
         "name": "update_monitor",
         "title": "Update monitor",
-        "description": "Change an existing monitor: its name, address, check frequency, timeout, alert channels and every setting of its type. Only what is passed changes; the id, the check history, incidents and statistics stay, which deleting and creating again would lose. The type is fixed, so a new url must fit it: a full URL for HTTP and API, a host for PING, host:port for PORT, a domain for DOMAIN, and for SSL a domain with a port when it is not 443. After a new url the next check runs within a minute or two, and the certificate and domain expiry data are cleared and read again; until then statusSummary of an HTTP, API, PING or PORT monitor is still the result for the old address. The stored password, token and headers go to the new address too. A paused monitor stays paused.",
+        "description": "Change an existing monitor: its name, address, check frequency, timeout, alert channels, tags, maintenance windows, slow response limit and every setting of its type. Only what is passed changes; the id, the check history, incidents and statistics stay, which deleting and creating again would lose. The type is fixed, so a new url must fit it: a full URL for HTTP and API, a host for PING, host:port for PORT, a domain for DOMAIN, and for SSL a domain with a port when it is not 443; the address of a HEARTBEAT monitor cannot be changed. After a new url the next check runs within a minute or two, and the certificate and domain expiry data are cleared and read again; until then statusSummary of an HTTP, API, PING or PORT monitor is still the result for the old address. The stored password, token and headers go to the new address too. A paused monitor stays paused.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1160,7 +1654,7 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 1440,
-                    "description": "New check frequency in minutes (1-1440). Not for SSL and DOMAIN monitors, which keep their own schedule."
+                    "description": "New check frequency in minutes (1-1440). Not for SSL, DOMAIN and HEARTBEAT monitors, which keep their own schedule."
                 },
                 "requestTimeout": {
                     "type": "integer",
@@ -1182,13 +1676,83 @@
                     }
                 },
                 "notifyAfterAttempts": {
-                    "description": "New number of failed checks in a row that make the monitor down and send the alert (1-5). The repeats follow at once, usually within a minute or two, whatever the frequency. Not for SSL and DOMAIN monitors.",
+                    "description": "New number of failed checks in a row that make the monitor down and send the alert (1-5). The repeats follow at once, usually within a minute or two, whatever the frequency. Not for SSL, DOMAIN and HEARTBEAT monitors.",
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5
                 },
+                "tags": {
+                    "description": "The tags of the monitor from now on: the list replaces the one there is, an empty one removes them all. Up to 10, each up to 30 characters. bulk_update_monitors adds or removes one tag and keeps the rest.",
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string",
+                        "maxLength": 30
+                    }
+                },
+                "slowThreshold": {
+                    "description": "New limit of the response time in milliseconds (50-60000) for the \"Slow response\" alert, 0 switches it off. HTTP, API and PING monitors only.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60000
+                },
+                "maintenance": {
+                    "description": "The maintenance windows of the monitor from now on, up to 5: the list replaces the one there is, an empty one removes them all and puts a monitor that a window keeps paused back to work. HTTP, API, PING and PORT monitors only.",
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "type": {
+                                "type": "string",
+                                "enum": [
+                                    "once",
+                                    "weekly"
+                                ],
+                                "description": "once: one window between from and until. weekly: a window that repeats on days at time for duration minutes."
+                            },
+                            "from": {
+                                "type": "string",
+                                "description": "once: the start, a date with a time and an offset, for example 2027-01-10T02:00:00+00:00."
+                            },
+                            "until": {
+                                "type": "string",
+                                "description": "once: the end in the same form, from 5 minutes to 31 days after the start."
+                            },
+                            "days": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 7,
+                                "items": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 7
+                                },
+                                "description": "weekly: the week days it starts on, 1 (Monday) to 7 (Sunday). All seven mean every day."
+                            },
+                            "time": {
+                                "type": "string",
+                                "description": "weekly: the start as HH:MM in the timezone, for example 02:00."
+                            },
+                            "duration": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 1380,
+                                "description": "weekly: the length in minutes, from 5 to 1380 (23 hours)."
+                            },
+                            "timezone": {
+                                "type": "string",
+                                "description": "weekly: a name such as Europe/Kyiv or UTC. The window keeps its local hour when the clocks change."
+                            }
+                        },
+                        "required": [
+                            "type"
+                        ],
+                        "additionalProperties": false
+                    }
+                },
                 "settings": {
-                    "description": "Settings of the monitor type, under the names get_monitor shows in httpInfo, apiInfo, pingInfo, portInfo, sslInfo and domainInfo; checkMode stands at the top level of its answer. Pass only the ones to change. DOMAIN monitors have none.",
+                    "description": "Settings of the monitor type, under the names get_monitor shows in httpInfo, apiInfo, pingInfo, portInfo, sslInfo, domainInfo and heartbeatInfo; checkMode stands at the top level of its answer, sslWarnDays and domainWarnDays are warnDays of sslInfo and domainInfo. Pass only the ones to change.",
                     "type": "object",
                     "properties": {
                         "httpAllowedSuccessCodes": {
@@ -1315,7 +1879,13 @@
                         },
                         "isNotifySslExpire": {
                             "type": "boolean",
-                            "description": "HTTP and API monitors. With isCheckSsl: alert 7 days before the certificate expires and when less than 24 hours are left, on by default."
+                            "description": "HTTP and API monitors. With isCheckSsl: alert before the certificate expires, 7 days ahead or as sslWarnDays says, and when less than 24 hours are left, on by default."
+                        },
+                        "sslWarnDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 90,
+                            "description": "SSL monitors, and HTTP and API monitors with isCheckSsl and isNotifySslExpire. How many days before the certificate expires the alert comes (1-90, default 7). get_monitor shows it as sslInfo.warnDays."
                         },
                         "isCheckDomainExpire": {
                             "type": "boolean",
@@ -1323,7 +1893,13 @@
                         },
                         "isNotifyDomainExpire": {
                             "type": "boolean",
-                            "description": "HTTP and API monitors. With isCheckDomainExpire: alert 14 days before the domain expires and when less than 24 hours are left, on by default."
+                            "description": "HTTP and API monitors. With isCheckDomainExpire: alert before the domain expires, 14 days ahead or as domainWarnDays says, and when less than 24 hours are left, on by default."
+                        },
+                        "domainWarnDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 90,
+                            "description": "DOMAIN monitors, and HTTP and API monitors with isCheckDomainExpire and isNotifyDomainExpire. How many days before the domain expires the alert comes (1-90, default 14). get_monitor shows it as domainInfo.warnDays."
                         },
                         "checkMode": {
                             "type": "string",
@@ -1371,6 +1947,18 @@
                                 "UDP"
                             ],
                             "description": "PORT monitors. TCP or UDP."
+                        },
+                        "period": {
+                            "description": "HEARTBEAT monitors. How often the job runs, in minutes (1-44640, which is 31 days).",
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 44640
+                        },
+                        "grace": {
+                            "description": "HEARTBEAT monitors. How late a signal may be, in minutes, before the monitor goes down and the alert is sent (1-10080, which is 7 days).",
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 10080
                         }
                     },
                     "additionalProperties": false
@@ -1402,7 +1990,8 @@
                         "API",
                         "SSL",
                         "DOMAIN",
-                        "PORT"
+                        "PORT",
+                        "HEARTBEAT"
                     ]
                 },
                 "statusSummary": {
@@ -1431,9 +2020,171 @@
         }
     },
     {
+        "name": "bulk_update_monitors",
+        "title": "Update many monitors",
+        "description": "Make one change on many monitors at once: add or remove tags, set the check frequency, the alert channels, the number of failed checks before an alert, or the maintenance windows. Only what is passed changes, and a monitor is changed only where the setting applies to its type: SSL, DOMAIN and HEARTBEAT monitors have no frequency, no notifyAfterAttempts and no maintenance windows. The answer names the monitors that were changed (updatedIds), the ones a part of the change did not apply to, with the reason (skipped), and the ids that are not monitors of this account (notFound). Pausing, resuming and deleting go one monitor at a time.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "description": "Monitor ids, as returned by list_monitors, up to 500. Its tag and type filters find a group."
+                },
+                "addTags": {
+                    "description": "Tags to put on each monitor, next to the ones it has. A monitor that would have more than 10 is skipped.",
+                    "minItems": 1,
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string",
+                        "maxLength": 30
+                    }
+                },
+                "removeTags": {
+                    "description": "Tags to take off each monitor, letter case ignored.",
+                    "minItems": 1,
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string",
+                        "maxLength": 30
+                    }
+                },
+                "frequency": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1440,
+                    "description": "New check frequency in minutes (1-1440) for the HTTP, API, PING and PORT monitors of the list."
+                },
+                "notificationChannels": {
+                    "description": "The channels alerts of each monitor go to from now on: the list replaces the one there is, an empty one silences them. A channel also has to be on for the account, see get_notification_settings.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "WEB",
+                            "EMAIL",
+                            "TELEGRAM",
+                            "WEBHOOK"
+                        ]
+                    }
+                },
+                "notifyAfterAttempts": {
+                    "description": "New number of failed checks in a row that make a monitor down and send the alert (1-5), for the HTTP, API, PING and PORT monitors of the list.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                },
+                "maintenance": {
+                    "description": "The maintenance windows of each HTTP, API, PING and PORT monitor of the list from now on, up to 5: the list replaces theirs, an empty one removes them and puts a monitor that a window keeps paused back to work.",
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "type": {
+                                "type": "string",
+                                "enum": [
+                                    "once",
+                                    "weekly"
+                                ],
+                                "description": "once: one window between from and until. weekly: a window that repeats on days at time for duration minutes."
+                            },
+                            "from": {
+                                "type": "string",
+                                "description": "once: the start, a date with a time and an offset, for example 2027-01-10T02:00:00+00:00."
+                            },
+                            "until": {
+                                "type": "string",
+                                "description": "once: the end in the same form, from 5 minutes to 31 days after the start."
+                            },
+                            "days": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 7,
+                                "items": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 7
+                                },
+                                "description": "weekly: the week days it starts on, 1 (Monday) to 7 (Sunday). All seven mean every day."
+                            },
+                            "time": {
+                                "type": "string",
+                                "description": "weekly: the start as HH:MM in the timezone, for example 02:00."
+                            },
+                            "duration": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 1380,
+                                "description": "weekly: the length in minutes, from 5 to 1380 (23 hours)."
+                            },
+                            "timezone": {
+                                "type": "string",
+                                "description": "weekly: a name such as Europe/Kyiv or UTC. The window keeps its local hour when the clocks change."
+                            }
+                        },
+                        "required": [
+                            "type"
+                        ],
+                        "additionalProperties": false
+                    }
+                }
+            },
+            "required": [
+                "ids"
+            ],
+            "additionalProperties": false
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "updated": {
+                    "type": "integer",
+                    "description": "How many monitors were changed."
+                },
+                "updatedIds": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "skipped": {
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    },
+                    "description": "Each with id, name and the reason. A monitor can be both changed and listed here, when only a part of the change applies to it."
+                },
+                "notFound": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            },
+            "required": [
+                "updated"
+            ]
+        },
+        "annotations": {
+            "title": "Update many monitors",
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
         "name": "pause_monitor",
         "title": "Pause monitor",
-        "description": "Stop checking a monitor without deleting it. History and configuration survive, and resume_monitor puts it back to work. Use this around planned maintenance so the downtime does not land in the uptime figures or fire alerts. A paused monitor reports neither up nor down, so it is easy to forget one is off. When an HTTP, API, PING or PORT monitor is paused while it is down, its incident stays open until it is resumed and a check succeeds.",
+        "description": "Stop checking a monitor without deleting it. History and configuration survive, and resume_monitor puts it back to work. Use this around planned maintenance so the downtime does not land in the uptime figures or fire alerts. A paused monitor reports neither up nor down, so it is easy to forget one is off. For downtime known ahead, maintenance in update_monitor pauses and resumes by the clock. When an HTTP, API, PING or PORT monitor is paused while it is down, its incident stays open until it is resumed and a check succeeds; for a HEARTBEAT monitor, until its next signal.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1469,7 +2220,8 @@
                         "API",
                         "SSL",
                         "DOMAIN",
-                        "PORT"
+                        "PORT",
+                        "HEARTBEAT"
                     ]
                 },
                 "statusSummary": {
@@ -1500,7 +2252,7 @@
     {
         "name": "resume_monitor",
         "title": "Resume monitor",
-        "description": "Start checking a paused monitor again, with the configuration it had before. The first check does not wait for the usual interval: a target that works is up again within a minute or two, while one that fails is shown as down only after several probes agree, which can take a few minutes. If the monitor was paused while it was down, a good check now ends that incident and sends the recovery alert, and a target that still fails is reported again within the same incident. Safe to call on a monitor that is already running.",
+        "description": "Start checking a paused monitor again, with the configuration it had before. The first check does not wait for the usual interval: a target that works is up again within a minute or two, while one that fails is shown as down only after several probes agree, which can take a few minutes. If the monitor was paused while it was down, a good check now ends that incident and sends the recovery alert, and a target that still fails is reported again within the same incident. Resuming during a maintenance window puts the monitor back to work and skips the rest of that window. A HEARTBEAT monitor waits for its next signal as PENDING. Safe to call on a monitor that is already running.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1536,7 +2288,8 @@
                         "API",
                         "SSL",
                         "DOMAIN",
-                        "PORT"
+                        "PORT",
+                        "HEARTBEAT"
                     ]
                 },
                 "statusSummary": {
@@ -1607,7 +2360,7 @@
     {
         "name": "reset_monitor_statistics",
         "title": "Reset monitor statistics",
-        "description": "Permanently erase the history of a monitor and start counting from zero: uptime, response times and incidents are deleted, the certificate and domain expiry data are read again. The monitor, its id and its settings stay. Meant for the end of a setup or after a target was replaced, when the old figures say nothing about the new one. This cannot be undone.",
+        "description": "Permanently erase the history of a monitor and start counting from zero: uptime, response times and incidents are deleted, the certificate and domain expiry data are read again, a HEARTBEAT monitor waits for a signal as a new one does. The monitor, its id and its settings stay. Meant for the end of a setup or after a target was replaced, when the old figures say nothing about the new one. This cannot be undone.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1643,7 +2396,8 @@
                         "API",
                         "SSL",
                         "DOMAIN",
-                        "PORT"
+                        "PORT",
+                        "HEARTBEAT"
                     ]
                 },
                 "statusSummary": {
@@ -1674,7 +2428,7 @@
     {
         "name": "get_status_badge",
         "title": "Get status badge",
-        "description": "Get the public addresses that show the live state of one monitor on another site: coloured badges, plain text, uptime percentage and history bars, each with ready HTML to paste. They need no login, so whoever has the address sees the state, but not the name or the url of the monitor. The state is refreshed once a minute.",
+        "description": "Get the public addresses that show the live state of one monitor on another site: coloured badges, plain text, uptime percentage and history bars, each with ready HTML to paste. They need no login, so whoever has the address sees the state, but not the name or the url of the monitor. The state is refreshed once a minute. One page for a group of monitors is a status page, see create_status_page.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1713,9 +2467,230 @@
         }
     },
     {
+        "name": "list_status_pages",
+        "title": "List status pages",
+        "description": "List the public status pages of the account: the id, the title, the tag whose monitors the page shows, whether it is on, its public address and how many monitors carry the tag now. An account has at most 10 of them.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    },
+                    "description": "The rows on this page."
+                },
+                "totalItems": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "description": "Total across all pages, not just this one."
+                }
+            },
+            "required": [
+                "items"
+            ]
+        },
+        "annotations": {
+            "title": "List status pages",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "create_status_page",
+        "title": "Create status page",
+        "description": "Create a public page with the live state of every monitor that carries one tag: its name, its state (Operational, Degraded, Outage, Maintenance, Paused or Checking), the uptime and bars of recent history, under one summary line. The page needs no login: anyone with the address sees it, so the names of those monitors become public, while their addresses are never shown. Search engines are told not to index it, and it refreshes itself once a minute. A monitor joins or leaves the page when the tag is put on it or taken off; up to 100 monitors are shown. An account can have 10 pages.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "description": "The heading visitors see, up to 80 characters."
+                },
+                "tag": {
+                    "type": "string",
+                    "maxLength": 30,
+                    "description": "The tag whose monitors the page shows, see list_tags. A tag no monitor carries yet gives an empty page."
+                }
+            },
+            "required": [
+                "title",
+                "tag"
+            ],
+            "additionalProperties": false
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "description": "Status page id, used by update_status_page and delete_status_page."
+                },
+                "title": {
+                    "type": "string"
+                },
+                "tag": {
+                    "type": "string",
+                    "description": "The page shows the monitors that carry this tag."
+                },
+                "isActive": {
+                    "type": "boolean",
+                    "description": "False while the page is switched off: its address then answers 404."
+                },
+                "url": {
+                    "type": "string",
+                    "description": "The public address of the page."
+                },
+                "monitors": {
+                    "type": "integer",
+                    "description": "How many monitors carry the tag now."
+                },
+                "createdAt": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "url"
+            ]
+        },
+        "annotations": {
+            "title": "Create status page",
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "update_status_page",
+        "title": "Update status page",
+        "description": "Change a status page: its title, the tag whose monitors it shows, or switch it off and on. Only what is passed changes, and the address stays the same. While isActive is false the address answers 404.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Status page id, as returned by list_status_pages."
+                },
+                "title": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "description": "New heading, up to 80 characters."
+                },
+                "tag": {
+                    "type": "string",
+                    "maxLength": 30,
+                    "description": "Another tag: the page then shows the monitors that carry it."
+                },
+                "isActive": {
+                    "type": "boolean",
+                    "description": "False switches the page off, true puts it back."
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "description": "Status page id, used by update_status_page and delete_status_page."
+                },
+                "title": {
+                    "type": "string"
+                },
+                "tag": {
+                    "type": "string",
+                    "description": "The page shows the monitors that carry this tag."
+                },
+                "isActive": {
+                    "type": "boolean",
+                    "description": "False while the page is switched off: its address then answers 404."
+                },
+                "url": {
+                    "type": "string",
+                    "description": "The public address of the page."
+                },
+                "monitors": {
+                    "type": "integer",
+                    "description": "How many monitors carry the tag now."
+                },
+                "createdAt": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "url"
+            ]
+        },
+        "annotations": {
+            "title": "Update status page",
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "delete_status_page",
+        "title": "Delete status page",
+        "description": "Permanently delete a status page: its address stops working and is not given to another page. The monitors and their tags stay. isActive false in update_status_page, by contrast, only hides the page and keeps its address.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Status page id to delete, as returned by list_status_pages."
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "success": {
+                    "type": "boolean"
+                },
+                "message": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "success"
+            ]
+        },
+        "annotations": {
+            "title": "Delete status page",
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
         "name": "get_incidents",
         "title": "Get incidents",
-        "description": "Read the downtime history of one monitor, oldest first, 1000 per page: when each outage began, when it ended and what the failure actually was, as the error text with the HTTP status where there was one. An outage without an end time is still going on, or the monitor was paused during it. This is the tool for \"what happened\" and \"how often does this break\". Response times around an outage are in get_stats_hourly. SSL and DOMAIN monitors have no incidents, and a failed certificate or domain expiry check does not open one by itself: see sslInfo and domainInfo in get_monitor.",
+        "description": "Read the downtime history of one monitor, oldest first, 1000 per page: when each outage began, when it ended and what the failure actually was, as the error text with the HTTP status where there was one. An outage without an end time is still going on, or the monitor was paused during it. This is the tool for \"what happened\" and \"how often does this break\". Response times around an outage are in get_stats_hourly. A HEARTBEAT monitor has an incident for each time its signal did not come. SSL and DOMAIN monitors have no incidents, and a failed certificate or domain expiry check does not open one by itself: see sslInfo and domainInfo in get_monitor.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1768,7 +2743,7 @@
     {
         "name": "get_stats_hourly",
         "title": "Get hourly statistics",
-        "description": "Response time and uptime for one monitor in short steps, about 45 minutes each: uptime in percent, durationDown in seconds, and the average, minimum and maximum response time (time1_avg, time1_min, time1_max), in milliseconds for HTTP and API and in microseconds for PING; PORT has no times, SSL and DOMAIN monitors have no rows at all. A row covers the time since the row before it and its date is the end of that stretch. An extra row is written when the monitor goes down or is paused, and a monitor checked less often has one row per check. Use it to see the shape of a problem: whether a service degrades before it fails, or whether outages cluster at a particular time of day. durationDown counts from the last good check, so it comes out longer than the outage itself, whose exact times are in get_incidents. Rows are kept for 45 days and come oldest first, 1000 per page, so set dateFrom to get the recent ones. The first row appears within an hour of the first check. Best over hours or days; for weeks and months get_stats_daily returns far fewer rows.",
+        "description": "Response time and uptime for one monitor in short steps, about 45 minutes each: uptime in percent, durationDown in seconds, and the average, minimum and maximum response time (time1_avg, time1_min, time1_max), in milliseconds for HTTP and API and in microseconds for PING; PORT and HEARTBEAT have no times, SSL and DOMAIN monitors have no rows at all. A row covers the time since the row before it and its date is the end of that stretch. An extra row is written when the monitor goes down or is paused, and a monitor checked less often has one row per check. Use it to see the shape of a problem: whether a service degrades before it fails, or whether outages cluster at a particular time of day. durationDown counts from the last good check, so it comes out longer than the outage itself, whose exact times are in get_incidents. Rows are kept for 45 days and come oldest first, 1000 per page, so set dateFrom to get the recent ones. The first row appears within an hour of the first check. Best over hours or days; for weeks and months get_stats_daily returns far fewer rows.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1920,7 +2895,7 @@
                         "WARNING",
                         "INFO"
                     ],
-                    "description": "Return only alerts of this kind: ERROR for an outage and for a certificate or domain that failed its check, SUCCESS for a recovery, WARNING for a certificate or domain close to expiry, for a certificate with a lesser problem (self-signed, from an unknown authority or issued for another name in the basic check, no OCSP status in the strict one) and for a domain whose expiry date cannot be read, INFO for reports and tests."
+                    "description": "Return only alerts of this kind: ERROR for an outage, for a heartbeat signal that did not come and for a certificate or domain that failed its check, SUCCESS for a recovery and for a response time back within its limit, WARNING for a slow response, for a certificate or domain close to expiry, for a certificate with a lesser problem (self-signed, from an unknown authority or issued for another name in the basic check, no OCSP status in the strict one) and for a domain whose expiry date cannot be read, INFO for reports and tests."
                 },
                 "deliveryStatus": {
                     "type": "string",
@@ -2106,7 +3081,7 @@
                         "object",
                         "null"
                     ],
-                    "description": "The webhook as update_webhook takes it, null when there is none. Its password, header values and a password in its url are shown as \"[redacted]\"."
+                    "description": "The webhook as update_webhook takes it, null when there is none. Its password, header values, a password in its url and the token of a Discord or Slack address are shown as \"[redacted]\"."
                 },
                 "weeklyReport": {
                     "type": "boolean",
@@ -2209,7 +3184,7 @@
                         "object",
                         "null"
                     ],
-                    "description": "The webhook as update_webhook takes it, null when there is none. Its password, header values and a password in its url are shown as \"[redacted]\"."
+                    "description": "The webhook as update_webhook takes it, null when there is none. Its password, header values, a password in its url and the token of a Discord or Slack address are shown as \"[redacted]\"."
                 },
                 "weeklyReport": {
                     "type": "boolean",
@@ -2268,14 +3243,23 @@
     {
         "name": "update_webhook",
         "title": "Set up the webhook",
-        "description": "Create the webhook of the account or change it: the address called on an alert, the method, body, headers and the kinds of events. There is one webhook for all monitors, and only what is passed changes. {{monitor.id}}, {{monitor.name}} and {{monitor.status}} in the url or the body are replaced with the values of the monitor; the status is OK, WARNING or ERROR, and INFO in a test. Works for Slack, Discord and anything else that takes an HTTP request. A new webhook sends nothing until webhookEnabled is on in update_notification_settings; send_test_notification tries it.",
+        "description": "Create the webhook of the account or change it: the address called on an alert, the method, body, headers and the kinds of events. There is one webhook for all monitors, and only what is passed changes. With format DISCORD or SLACK the url is an incoming webhook of that chat and the message is written for it: the title and the text of the alert, coloured by its status; method, body, headers and login are then not used. With format CUSTOM the request is sent as set here: {{monitor.id}}, {{monitor.name}} and {{monitor.status}} in the url or the body are replaced with the values of the monitor; the status is OK, WARNING or ERROR, and INFO in a test. A new webhook sends nothing until webhookEnabled is on in update_notification_settings; send_test_notification tries it.",
         "inputSchema": {
             "type": "object",
             "properties": {
+                "format": {
+                    "type": "string",
+                    "enum": [
+                        "CUSTOM",
+                        "DISCORD",
+                        "SLACK"
+                    ],
+                    "description": "CUSTOM (default) sends the request as set by the arguments below. DISCORD and SLACK send a ready message to an incoming webhook of the chat, and the url has to be one: https://discord.com/api/webhooks/... or https://hooks.slack.com/services/..."
+                },
                 "url": {
                     "type": "string",
                     "maxLength": 261,
-                    "description": "Address to call, starting with http:// or https://. Required for a new webhook. A password in it is shown as \"[redacted]\", which keeps the stored one when it is sent back."
+                    "description": "Address to call, starting with http:// or https://. Required for a new webhook. A password in it and the token of a Discord or Slack address are shown as \"[redacted]\", which keeps the stored one when it is sent back."
                 },
                 "requestMethod": {
                     "type": "string",
@@ -2283,11 +3267,11 @@
                         "GET",
                         "POST"
                     ],
-                    "description": "GET (default) or POST."
+                    "description": "GET (default) or POST. Format CUSTOM only, as are the body, the headers and the login."
                 },
                 "requestBody": {
                     "type": "string",
-                    "description": "JSON text to send with POST, for example {\"content\": \"{{monitor.name}}: {{monitor.status}}\"} for Discord. An empty text removes it."
+                    "description": "JSON text to send with POST, for example {\"text\": \"{{monitor.name}}: {{monitor.status}}\"}. An empty text removes it."
                 },
                 "customHeaders": {
                     "type": "array",
@@ -2328,7 +3312,7 @@
                 },
                 "isOnWarning": {
                     "type": "boolean",
-                    "description": "Call it on a warning, such as a certificate or domain close to expiry, on by default."
+                    "description": "Call it on a warning, such as a slow response or a certificate or domain close to expiry, on by default."
                 },
                 "isOnOk": {
                     "type": "boolean",
@@ -2370,7 +3354,7 @@
                         "object",
                         "null"
                     ],
-                    "description": "The webhook as update_webhook takes it, null when there is none. Its password, header values and a password in its url are shown as \"[redacted]\"."
+                    "description": "The webhook as update_webhook takes it, null when there is none. Its password, header values, a password in its url and the token of a Discord or Slack address are shown as \"[redacted]\"."
                 },
                 "weeklyReport": {
                     "type": "boolean",
@@ -2475,7 +3459,7 @@
     {
         "name": "get_webhook_deliveries",
         "title": "Get webhook deliveries",
-        "description": "Read what was sent to the webhook, newest first, 30 per page: the time, the monitor (targetId), the method, the address and body as they went out, with passwords shown as \"[redacted]\", and the HTTP status that came back. An empty statusCode means there was no answer at all. This is the tool for a webhook that is silent: 404 or 410 usually means the receiving side deleted it.",
+        "description": "Read what was sent to the webhook, newest first, 30 per page: the time, the monitor (targetId), the method, the address and body as they went out, with passwords and chat tokens shown as \"[redacted]\", and the HTTP status that came back. An empty statusCode means there was no answer at all. This is the tool for a webhook that is silent: 404 or 410 usually means the receiving side deleted it.",
         "inputSchema": {
             "type": "object",
             "properties": {
