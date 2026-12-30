@@ -18,7 +18,7 @@ const INSTRUCTIONS = 'UptyBots watches websites, APIs, hosts, ports, SSL certifi
   + 'tokens and header values are shown as "[redacted]".';
 
 const server = new McpServer(
-  { name: 'UptyBots', title: 'UptyBots', version: '1.6.0' },
+  { name: 'UptyBots', title: 'UptyBots', version: '1.6.1' },
   { instructions: INSTRUCTIONS },
 );
 
