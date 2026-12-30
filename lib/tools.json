@@ -411,7 +411,7 @@
                         "textContains": {
                             "type": "string",
                             "maxLength": 255,
-                            "description": "A text the answer must contain: with a good status code but without this text the monitor is down, and the incident says so. Letter case, line breaks and, in JSON, spaces between the fields do not matter. It is looked for in the source of the page and in its visible text; what JavaScript adds later is not seen. Needs requestMethod GET or POST: the default HEAD brings no page."
+                            "description": "A text the answer must contain: with a good status code but without this text the monitor is down, and the incident says so. Letter case, line breaks and, in JSON, spaces between the fields do not matter. It is looked for in the source of the page and in its visible text; what JavaScript adds later is not seen. An answer over 2 MB is not read to the end, and the monitor is then down. Needs requestMethod GET or POST: the default HEAD brings no page."
                         },
                         "textNotContains": {
                             "type": "string",
@@ -649,7 +649,7 @@
                                 "SIMPLE",
                                 "SYNTHETIC"
                             ],
-                            "description": "SIMPLE (default) sends one request. SYNTHETIC posts requestBody to the url, reads the new record back with GET and removes it with DELETE; the first step that fails ends the check and is named in the incident. After a POST answered with anything but 2xx nothing else is sent. The code of the POST must be in apiAllowedSuccessCodes, so add 201 when the service answers with it; with another 2xx code the monitor is down, but the record is still removed. The id of the record is taken from the answer to the POST: \"id\", or the last part of the path in \"@id\" or in the Location header, a number or a UUID. Without them the record is looked up with GET by the first field of requestBody (?name=value), in a plain JSON array or in a list named member, hydra:member, items, data or results, and removed only when it is the only one found, so put a value there that no real record has. requestBody is required, requestMethod cannot be set in this mode. It writes to the real service, so the url must be one made for that."
+                            "description": "SIMPLE (default) sends one request. SYNTHETIC posts requestBody to the url, reads the new record back with GET and removes it with DELETE; the first step that fails ends the check and is named in the incident. After a POST answered with anything but 2xx nothing else is sent. The code of the POST must be in apiAllowedSuccessCodes, so add 201 when the service answers with it; with another 2xx code the monitor is down, but the record is still removed. The id of the record is taken from the answer to the POST: \"id\", or the last part of the path in \"@id\" or in the Location header, a number or a UUID. Without them the record is looked up with GET by the first field of requestBody (?name=value), in a plain JSON array or in a list named member, hydra:member, items, data or results, and removed only when it is the only one found, so put a value there that no real record has. requestBody is required, requestMethod cannot be set in this mode, and textContains and textNotContains are removed when a monitor is switched to it. It writes to the real service, so the url must be one made for that."
                         },
                         "apiAllowedSuccessCodes": {
                             "type": "array",
@@ -743,7 +743,7 @@
                         "textContains": {
                             "type": "string",
                             "maxLength": 255,
-                            "description": "A text the answer must contain: with a good status code but without this text the monitor is down, and the incident says so. Letter case, line breaks and, in JSON, spaces between the fields do not matter. It is looked for in the source of the page and in its visible text; what JavaScript adds later is not seen. Needs SIMPLE mode and any requestMethod but HEAD. Example: \"status\":\"ok\"."
+                            "description": "A text the answer must contain: with a good status code but without this text the monitor is down, and the incident says so. Letter case, line breaks and, in JSON, spaces between the fields do not matter. It is looked for in the source of the page and in its visible text; what JavaScript adds later is not seen. An answer over 2 MB is not read to the end, and the monitor is then down. Needs SIMPLE mode and any requestMethod but HEAD. Example: \"status\":\"ok\"."
                         },
                         "textNotContains": {
                             "type": "string",
@@ -1884,7 +1884,7 @@
                         "textContains": {
                             "type": "string",
                             "maxLength": 255,
-                            "description": "HTTP and API monitors. A text the answer must contain: with a good status code but without this text the monitor is down, and the incident says so. Letter case, line breaks and, in JSON, spaces between the fields do not matter. It is looked for in the source of the page and in its visible text; what JavaScript adds later is not seen. HTTP monitors need requestMethod GET or POST for it, API monitors SIMPLE mode and any method but HEAD. An empty text removes it."
+                            "description": "HTTP and API monitors. A text the answer must contain: with a good status code but without this text the monitor is down, and the incident says so. Letter case, line breaks and, in JSON, spaces between the fields do not matter. It is looked for in the source of the page and in its visible text; what JavaScript adds later is not seen. An answer over 2 MB is not read to the end, and the monitor is then down. HTTP monitors need requestMethod GET or POST for it, API monitors SIMPLE mode and any method but HEAD. An empty text removes it."
                         },
                         "textNotContains": {
                             "type": "string",
@@ -1937,7 +1937,7 @@
                                 "SIMPLE",
                                 "SYNTHETIC"
                             ],
-                            "description": "API monitors. SIMPLE (default) sends one request. SYNTHETIC posts requestBody to the url, reads the new record back with GET and removes it with DELETE; the first step that fails ends the check and is named in the incident. After a POST answered with anything but 2xx nothing else is sent. The code of the POST must be in apiAllowedSuccessCodes, so add 201 when the service answers with it; with another 2xx code the monitor is down, but the record is still removed. The id of the record is taken from the answer to the POST: \"id\", or the last part of the path in \"@id\" or in the Location header, a number or a UUID. Without them the record is looked up with GET by the first field of requestBody (?name=value), in a plain JSON array or in a list named member, hydra:member, items, data or results, and removed only when it is the only one found, so put a value there that no real record has. requestBody is required, requestMethod cannot be set in this mode. It writes to the real service, so the url must be one made for that."
+                            "description": "API monitors. SIMPLE (default) sends one request. SYNTHETIC posts requestBody to the url, reads the new record back with GET and removes it with DELETE; the first step that fails ends the check and is named in the incident. After a POST answered with anything but 2xx nothing else is sent. The code of the POST must be in apiAllowedSuccessCodes, so add 201 when the service answers with it; with another 2xx code the monitor is down, but the record is still removed. The id of the record is taken from the answer to the POST: \"id\", or the last part of the path in \"@id\" or in the Location header, a number or a UUID. Without them the record is looked up with GET by the first field of requestBody (?name=value), in a plain JSON array or in a list named member, hydra:member, items, data or results, and removed only when it is the only one found, so put a value there that no real record has. requestBody is required, requestMethod cannot be set in this mode, and textContains and textNotContains are removed when a monitor is switched to it. It writes to the real service, so the url must be one made for that."
                         },
                         "apiAllowedSuccessCodes": {
                             "type": "array",
