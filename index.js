@@ -11,11 +11,16 @@ import * as notifications from './lib/notifications.js';
 import { redact } from './lib/secrets.js';
 import { TOOLS, getTool } from './lib/tools.js';
 
-const server = new McpServer({
-  name: 'UptyBots',
-  title: 'UptyBots',
-  version: '1.6.0',
-});
+// The same text as INSTRUCTIONS in the hosted server
+const INSTRUCTIONS = 'UptyBots watches websites, APIs, hosts, ports, SSL certificates, domain registrations and scheduled jobs, '
+  + 'and sends an alert when one fails. These tools read monitors, incidents and statistics, and create or change the monitors and '
+  + 'alerts of the signed-in account. Most of them take a monitor id, which list_monitors returns. Times are in UTC. Passwords, '
+  + 'tokens and header values are shown as "[redacted]".';
+
+const server = new McpServer(
+  { name: 'UptyBots', title: 'UptyBots', version: '1.6.0' },
+  { instructions: INSTRUCTIONS },
+);
 
 // ─── TOOLS ────────────────────────────────────────────────────────
 

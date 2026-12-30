@@ -61,7 +61,7 @@
                         "integer",
                         "null"
                     ],
-                    "description": "Total across all pages, not just this one."
+                    "description": "Total across all pages."
                 }
             },
             "required": [
@@ -79,7 +79,7 @@
     {
         "name": "get_monitor",
         "title": "Get one monitor",
-        "description": "Read one monitor by its id: everything list_monitors returns for it, plus uptime over the last 7, 30 and 365 days: statsInfo.procUp7d and procDown7d are shares of the time it was being checked and add up to 100, procPaused7d is the share of the whole period it stood paused (the same for 30d and 365d; built from the daily statistics, so up to a day behind; SSL and DOMAIN monitors have none), the registered domain whose expiry is watched (domainInfo.domainForExpire), what is wrong with a certificate (sslInfo.error, isDomainMatch, ocspStatus, ocspMessage) and with a domain (domainInfo.error). statusSummary is the worst of the parts: httpInfo.status (apiInfo, pingInfo, portInfo or heartbeatInfo for other types) says whether the target itself answers, sslInfo.status is the verdict on the certificate and domainInfo.status on the domain registration. domainInfo.status WARNING means only that the expiry date cannot be read, and does not change statusSummary of an HTTP or API monitor. statusExp in sslInfo and domainInfo is about the expiry date alone: GOOD, EXPIRING (no more days left than warnDays of the same part, which is 7 for a certificate and 14 for a domain unless it was changed), EXPIRING_TODAY (less than 24 hours) or EXPIRED, and empty when the date is not known or the alert about it is off. A date that is close makes statusSummary WARNING and leaves both status fields as they are. Expiry times are in UTC; 00:00:00 for a domain means that the registry gives only the date. nextAt of a DOMAIN monitor is the next reading of WHOIS, which comes no later than the moment its warning begins. isSlow true means that the target answers, but slower than slowThreshold milliseconds, which also makes statusSummary WARNING. isInMaintenance true means that the monitor stands paused by a maintenance window until maintenanceUntil. For a HEARTBEAT monitor url is the address its job has to call, heartbeatInfo.status is UP or DOWN, empty while the first signal is awaited, and keeps its last value while the monitor is paused, lastSignalAt is the last signal and deadlineAt the moment the monitor goes down unless a new one comes. While paused, the parts keep their last result. Passwords, tokens and header values are shown as \"[redacted]\", which keeps the stored value when it is sent back. Useful when the answer is about one known monitor: how it is configured, for instance whether a timeout is too tight or which port is actually being watched, or how reliable it has been over a month or a year. statsInfo.periodUptime is recalculated about every 45 minutes. statsInfo.logPeriod cuts the same period into ten parts, oldest first, and a part with any downtime in it reads DOWN, so after a recovery the newest one stays DOWN for a while.",
+        "description": "Read one monitor by its id: everything list_monitors returns for it, plus uptime over the last 7, 30 and 365 days: statsInfo.procUp7d and procDown7d are shares of the time it was being checked and add up to 100, procPaused7d is the share of the whole period it stood paused (the same for 30d and 365d; built from the daily statistics, so up to a day behind; SSL and DOMAIN monitors have none), the registered domain whose expiry is watched (domainInfo.domainForExpire), what is wrong with a certificate (sslInfo.error, isDomainMatch, ocspStatus, ocspMessage) and with a domain (domainInfo.error). statusSummary is PENDING until the first result is confirmed, usually a minute or two after creation; a monitor that fails from the start becomes ERROR only after several probes agree. Otherwise it is the worst of the parts: httpInfo.status (apiInfo, pingInfo, portInfo or heartbeatInfo for other types) says whether the target itself answers, sslInfo.status is the verdict on the certificate and domainInfo.status on the domain registration. domainInfo.status WARNING means only that the expiry date cannot be read, and does not change statusSummary of an HTTP or API monitor. statusExp in sslInfo and domainInfo is about the expiry date alone: GOOD, EXPIRING (no more days left than warnDays of the same part, which is 7 for a certificate and 14 for a domain unless it was changed), EXPIRING_TODAY (less than 24 hours) or EXPIRED, and empty when the date is not known or the alert about it is off. A date that is close makes statusSummary WARNING and leaves both status fields as they are. Expiry times are in UTC; 00:00:00 for a domain means that the registry gives only the date. nextAt of a DOMAIN monitor is the next reading of WHOIS, which comes no later than the moment its warning begins. isSlow true means that the target answers, but slower than slowThreshold milliseconds, which also makes statusSummary WARNING. isInMaintenance true means that the monitor stands paused by a maintenance window until maintenanceUntil. For a HEARTBEAT monitor url is the address its job has to call, heartbeatInfo.status is UP or DOWN, empty while the first signal is awaited, and keeps its last value while the monitor is paused, lastSignalAt is the last signal and deadlineAt the moment the monitor goes down unless a new one comes. While paused, the parts keep their last result. Passwords, tokens and header values are shown as \"[redacted]\", which keeps the stored value when it is sent back. Useful when the answer is about one known monitor: how it is configured, for instance whether a timeout is too tight or which port is actually being watched, or how reliable it has been over a month or a year. statsInfo.periodUptime is recalculated about every 45 minutes. statsInfo.logPeriod cuts the same period into ten parts, oldest first, and a part with any downtime in it reads DOWN, so after a recovery the newest one stays DOWN for a while.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -99,7 +99,7 @@
             "properties": {
                 "id": {
                     "type": "integer",
-                    "description": "Monitor id, used by every other tool."
+                    "description": "Monitor id."
                 },
                 "name": {
                     "type": "string"
@@ -108,20 +108,11 @@
                     "type": "string"
                 },
                 "type": {
-                    "type": "string",
-                    "enum": [
-                        "PING",
-                        "HTTP",
-                        "API",
-                        "SSL",
-                        "DOMAIN",
-                        "PORT",
-                        "HEARTBEAT"
-                    ]
+                    "type": "string"
                 },
                 "statusSummary": {
                     "type": "string",
-                    "description": "Current state: GOOD, WARNING, ERROR, PAUSED or PENDING. PENDING means no confirmed result yet: the first check usually runs within a minute or two of creation, and a monitor that fails from the start becomes ERROR only after several probes agree."
+                    "description": "GOOD, WARNING, ERROR, PAUSED or PENDING (no confirmed result yet, normal in the first minutes)."
                 },
                 "frequency": {
                     "type": "integer",
@@ -168,7 +159,7 @@
                         "integer",
                         "null"
                     ],
-                    "description": "Total across all pages, not just this one."
+                    "description": "Total across all pages."
                 }
             },
             "required": [
@@ -193,7 +184,7 @@
                 "name": {
                     "type": "string",
                     "maxLength": 50,
-                    "description": "Label shown in the dashboard and in alerts, up to 50 characters. Something recognisable months later beats the bare hostname."
+                    "description": "Label in the dashboard and in alerts, up to 50 characters: something recognisable months later."
                 },
                 "url": {
                     "type": "string",
@@ -226,13 +217,13 @@
                             "WEBHOOK"
                         ]
                     },
-                    "description": "Where alerts of this monitor go; WEB is the list in the dashboard. All four by default, an empty list silences the monitor. A channel also has to be on for the account, see get_notification_settings."
+                    "description": "Where alerts go; WEB is the list in the dashboard. All four by default, an empty list silences the monitor. A channel also has to be on for the account, see get_notification_settings."
                 },
                 "notifyAfterAttempts": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
-                    "description": "How many failed checks in a row make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms. The repeats follow at once, usually within a minute or two, whatever the frequency, so a higher number does not delay the alert by hours."
+                    "description": "Failed checks in a row that make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms. The repeats follow within a minute or two whatever the frequency, so a higher number delays the alert little."
                 },
                 "tags": {
                     "type": "array",
@@ -241,13 +232,13 @@
                         "type": "string",
                         "maxLength": 30
                     },
-                    "description": "Labels of the monitor, up to 10, each up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. A tag filters list_monitors and picks the monitors a status page shows. Letter case is ignored, and a tag the account already has keeps its spelling. None by default."
+                    "description": "Up to 10 labels of up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. They filter list_monitors and pick the monitors of a status page. Letter case is ignored, a tag the account already has keeps its spelling. None by default."
                 },
                 "slowThreshold": {
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 60000,
-                    "description": "Alert when the target answers, but slower than this many milliseconds (50-60000). Three checks in a row over the limit make statusSummary WARNING with isSlow true and send a \"Slow response\" alert; three in a row within it end that with another alert. The time is the one get_stats_hourly reports: to the first byte for HTTP and API, the round trip for PING. 0 switches the alert off, which is the default."
+                    "description": "Alert when the answer takes longer than this many milliseconds (50-60000). Three slow checks in a row make statusSummary WARNING with isSlow true and send a \"Slow response\" alert; three within the limit end it with another alert. The time is the one of get_stats_hourly: to the first byte for HTTP and API, the round trip for PING. 0 (default) is off."
                 },
                 "maintenance": {
                     "type": "array",
@@ -261,15 +252,15 @@
                                     "once",
                                     "weekly"
                                 ],
-                                "description": "once: one window between from and until. weekly: a window that repeats on days at time for duration minutes."
+                                "description": "once: one window, from and until. weekly: repeats on days at time for duration minutes."
                             },
                             "from": {
                                 "type": "string",
-                                "description": "once: the start, a date with a time and an offset, for example 2027-01-10T02:00:00+00:00."
+                                "description": "once: the start with an offset, for example 2027-01-10T02:00:00+00:00."
                             },
                             "until": {
                                 "type": "string",
-                                "description": "once: the end in the same form, from 5 minutes to 31 days after the start."
+                                "description": "once: the end, 5 minutes to 31 days after the start."
                             },
                             "days": {
                                 "type": "array",
@@ -280,21 +271,21 @@
                                     "minimum": 1,
                                     "maximum": 7
                                 },
-                                "description": "weekly: the week days it starts on, 1 (Monday) to 7 (Sunday). All seven mean every day."
+                                "description": "weekly: the days it starts on, 1 (Monday) to 7 (Sunday)."
                             },
                             "time": {
                                 "type": "string",
-                                "description": "weekly: the start as HH:MM in the timezone, for example 02:00."
+                                "description": "weekly: the start, HH:MM in the timezone."
                             },
                             "duration": {
                                 "type": "integer",
                                 "minimum": 5,
                                 "maximum": 1380,
-                                "description": "weekly: the length in minutes, from 5 to 1380 (23 hours)."
+                                "description": "weekly: the length in minutes, 5 to 1380."
                             },
                             "timezone": {
                                 "type": "string",
-                                "description": "weekly: a name such as Europe/Kyiv or UTC. The window keeps its local hour when the clocks change."
+                                "description": "weekly: a name such as Europe/Kyiv or UTC; the local hour stays when the clocks change."
                             }
                         },
                         "required": [
@@ -302,7 +293,7 @@
                         ],
                         "additionalProperties": false
                     },
-                    "description": "Maintenance windows, up to 5: the time when the monitor is not checked. While a window is open the monitor stands paused with isInMaintenance true, sends no alerts, and that time counts as paused in the statistics; it is checked again by itself when the window ends. maintenanceFrom and maintenanceUntil in the answer are the window that is open or comes next, in UTC. A monitor paused by hand, before a window or while one is open, stays paused after the window. A one-time window that is already over is refused. None by default."
+                    "description": "Up to 5 windows when the monitor is not checked. While one is open the monitor is paused with isInMaintenance true, sends no alerts, and the time counts as paused in the statistics; the checks resume by themselves when it ends. maintenanceFrom and maintenanceUntil in the answer are the open or the next window, in UTC. A monitor paused by hand, before or during a window, stays paused after it. A one-time window that is already over is refused. None by default."
                 },
                 "settings": {
                     "description": "Everything else the check can do. Pass only what differs from the defaults.",
@@ -428,11 +419,11 @@
                         },
                         "isCheckSsl": {
                             "type": "boolean",
-                            "description": "Watch the certificate of an https address too, off by default. A bad certificate then also fails the check itself. When off, any certificate is accepted, also an expired one or one issued for another name."
+                            "description": "Watch the certificate of an https address too, off by default. A bad certificate then also fails the check itself. When off, any certificate is accepted."
                         },
                         "isBasicSslCheck": {
                             "type": "boolean",
-                            "description": "With isCheckSsl, otherwise nothing is checked. True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services. This is the verdict in sslInfo.status; on an HTTP or API monitor a certificate that is expired, self-signed, from an unknown authority or issued for another name also makes the check itself fail, in both modes."
+                            "description": "With isCheckSsl, otherwise nothing is checked. True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or for another name is a WARNING. False is the strict check: all four are an ERROR, and an OCSP status that cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services. This is sslInfo.status; on an HTTP or API monitor any of the four also makes the check itself fail, in both modes."
                         },
                         "isNotifySslExpire": {
                             "type": "boolean",
@@ -473,7 +464,7 @@
             "properties": {
                 "id": {
                     "type": "integer",
-                    "description": "Monitor id, used by every other tool."
+                    "description": "Monitor id."
                 },
                 "name": {
                     "type": "string"
@@ -482,20 +473,11 @@
                     "type": "string"
                 },
                 "type": {
-                    "type": "string",
-                    "enum": [
-                        "PING",
-                        "HTTP",
-                        "API",
-                        "SSL",
-                        "DOMAIN",
-                        "PORT",
-                        "HEARTBEAT"
-                    ]
+                    "type": "string"
                 },
                 "statusSummary": {
                     "type": "string",
-                    "description": "Current state: GOOD, WARNING, ERROR, PAUSED or PENDING. PENDING means no confirmed result yet: the first check usually runs within a minute or two of creation, and a monitor that fails from the start becomes ERROR only after several probes agree."
+                    "description": "GOOD, WARNING, ERROR, PAUSED or PENDING (no confirmed result yet, normal in the first minutes)."
                 },
                 "frequency": {
                     "type": "integer",
@@ -528,7 +510,7 @@
                 "name": {
                     "type": "string",
                     "maxLength": 50,
-                    "description": "Label shown in the dashboard and in alerts, up to 50 characters. Something recognisable months later beats the bare hostname."
+                    "description": "Label in the dashboard and in alerts, up to 50 characters: something recognisable months later."
                 },
                 "url": {
                     "type": "string",
@@ -561,13 +543,13 @@
                             "WEBHOOK"
                         ]
                     },
-                    "description": "Where alerts of this monitor go; WEB is the list in the dashboard. All four by default, an empty list silences the monitor. A channel also has to be on for the account, see get_notification_settings."
+                    "description": "Where alerts go; WEB is the list in the dashboard. All four by default, an empty list silences the monitor. A channel also has to be on for the account, see get_notification_settings."
                 },
                 "notifyAfterAttempts": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
-                    "description": "How many failed checks in a row make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms. The repeats follow at once, usually within a minute or two, whatever the frequency, so a higher number does not delay the alert by hours."
+                    "description": "Failed checks in a row that make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms. The repeats follow within a minute or two whatever the frequency, so a higher number delays the alert little."
                 },
                 "tags": {
                     "type": "array",
@@ -576,13 +558,13 @@
                         "type": "string",
                         "maxLength": 30
                     },
-                    "description": "Labels of the monitor, up to 10, each up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. A tag filters list_monitors and picks the monitors a status page shows. Letter case is ignored, and a tag the account already has keeps its spelling. None by default."
+                    "description": "Up to 10 labels of up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. They filter list_monitors and pick the monitors of a status page. Letter case is ignored, a tag the account already has keeps its spelling. None by default."
                 },
                 "slowThreshold": {
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 60000,
-                    "description": "Alert when the target answers, but slower than this many milliseconds (50-60000). Three checks in a row over the limit make statusSummary WARNING with isSlow true and send a \"Slow response\" alert; three in a row within it end that with another alert. The time is the one get_stats_hourly reports: to the first byte for HTTP and API, the round trip for PING. 0 switches the alert off, which is the default."
+                    "description": "Alert when the answer takes longer than this many milliseconds (50-60000). Three slow checks in a row make statusSummary WARNING with isSlow true and send a \"Slow response\" alert; three within the limit end it with another alert. The time is the one of get_stats_hourly: to the first byte for HTTP and API, the round trip for PING. 0 (default) is off."
                 },
                 "maintenance": {
                     "type": "array",
@@ -596,15 +578,15 @@
                                     "once",
                                     "weekly"
                                 ],
-                                "description": "once: one window between from and until. weekly: a window that repeats on days at time for duration minutes."
+                                "description": "once: one window, from and until. weekly: repeats on days at time for duration minutes."
                             },
                             "from": {
                                 "type": "string",
-                                "description": "once: the start, a date with a time and an offset, for example 2027-01-10T02:00:00+00:00."
+                                "description": "once: the start with an offset, for example 2027-01-10T02:00:00+00:00."
                             },
                             "until": {
                                 "type": "string",
-                                "description": "once: the end in the same form, from 5 minutes to 31 days after the start."
+                                "description": "once: the end, 5 minutes to 31 days after the start."
                             },
                             "days": {
                                 "type": "array",
@@ -615,21 +597,21 @@
                                     "minimum": 1,
                                     "maximum": 7
                                 },
-                                "description": "weekly: the week days it starts on, 1 (Monday) to 7 (Sunday). All seven mean every day."
+                                "description": "weekly: the days it starts on, 1 (Monday) to 7 (Sunday)."
                             },
                             "time": {
                                 "type": "string",
-                                "description": "weekly: the start as HH:MM in the timezone, for example 02:00."
+                                "description": "weekly: the start, HH:MM in the timezone."
                             },
                             "duration": {
                                 "type": "integer",
                                 "minimum": 5,
                                 "maximum": 1380,
-                                "description": "weekly: the length in minutes, from 5 to 1380 (23 hours)."
+                                "description": "weekly: the length in minutes, 5 to 1380."
                             },
                             "timezone": {
                                 "type": "string",
-                                "description": "weekly: a name such as Europe/Kyiv or UTC. The window keeps its local hour when the clocks change."
+                                "description": "weekly: a name such as Europe/Kyiv or UTC; the local hour stays when the clocks change."
                             }
                         },
                         "required": [
@@ -637,7 +619,7 @@
                         ],
                         "additionalProperties": false
                     },
-                    "description": "Maintenance windows, up to 5: the time when the monitor is not checked. While a window is open the monitor stands paused with isInMaintenance true, sends no alerts, and that time counts as paused in the statistics; it is checked again by itself when the window ends. maintenanceFrom and maintenanceUntil in the answer are the window that is open or comes next, in UTC. A monitor paused by hand, before a window or while one is open, stays paused after the window. A one-time window that is already over is refused. None by default."
+                    "description": "Up to 5 windows when the monitor is not checked. While one is open the monitor is paused with isInMaintenance true, sends no alerts, and the time counts as paused in the statistics; the checks resume by themselves when it ends. maintenanceFrom and maintenanceUntil in the answer are the open or the next window, in UTC. A monitor paused by hand, before or during a window, stays paused after it. A one-time window that is already over is refused. None by default."
                 },
                 "settings": {
                     "description": "Everything else the check can do. Pass only what differs from the defaults.",
@@ -760,11 +742,11 @@
                         },
                         "isCheckSsl": {
                             "type": "boolean",
-                            "description": "Watch the certificate of an https address too, off by default. A bad certificate then also fails the check itself. When off, any certificate is accepted, also an expired one or one issued for another name."
+                            "description": "Watch the certificate of an https address too, off by default. A bad certificate then also fails the check itself. When off, any certificate is accepted."
                         },
                         "isBasicSslCheck": {
                             "type": "boolean",
-                            "description": "With isCheckSsl, otherwise nothing is checked. True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services. This is the verdict in sslInfo.status; on an HTTP or API monitor a certificate that is expired, self-signed, from an unknown authority or issued for another name also makes the check itself fail, in both modes."
+                            "description": "With isCheckSsl, otherwise nothing is checked. True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or for another name is a WARNING. False is the strict check: all four are an ERROR, and an OCSP status that cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services. This is sslInfo.status; on an HTTP or API monitor any of the four also makes the check itself fail, in both modes."
                         },
                         "isNotifySslExpire": {
                             "type": "boolean",
@@ -805,7 +787,7 @@
             "properties": {
                 "id": {
                     "type": "integer",
-                    "description": "Monitor id, used by every other tool."
+                    "description": "Monitor id."
                 },
                 "name": {
                     "type": "string"
@@ -814,20 +796,11 @@
                     "type": "string"
                 },
                 "type": {
-                    "type": "string",
-                    "enum": [
-                        "PING",
-                        "HTTP",
-                        "API",
-                        "SSL",
-                        "DOMAIN",
-                        "PORT",
-                        "HEARTBEAT"
-                    ]
+                    "type": "string"
                 },
                 "statusSummary": {
                     "type": "string",
-                    "description": "Current state: GOOD, WARNING, ERROR, PAUSED or PENDING. PENDING means no confirmed result yet: the first check usually runs within a minute or two of creation, and a monitor that fails from the start becomes ERROR only after several probes agree."
+                    "description": "GOOD, WARNING, ERROR, PAUSED or PENDING (no confirmed result yet, normal in the first minutes)."
                 },
                 "frequency": {
                     "type": "integer",
@@ -860,7 +833,7 @@
                 "name": {
                     "type": "string",
                     "maxLength": 50,
-                    "description": "Label shown in the dashboard and in alerts, up to 50 characters. Something recognisable months later beats the bare hostname."
+                    "description": "Label in the dashboard and in alerts, up to 50 characters: something recognisable months later."
                 },
                 "url": {
                     "type": "string",
@@ -887,13 +860,13 @@
                             "WEBHOOK"
                         ]
                     },
-                    "description": "Where alerts of this monitor go; WEB is the list in the dashboard. All four by default, an empty list silences the monitor. A channel also has to be on for the account, see get_notification_settings."
+                    "description": "Where alerts go; WEB is the list in the dashboard. All four by default, an empty list silences the monitor. A channel also has to be on for the account, see get_notification_settings."
                 },
                 "notifyAfterAttempts": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
-                    "description": "How many failed checks in a row make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms. The repeats follow at once, usually within a minute or two, whatever the frequency, so a higher number does not delay the alert by hours."
+                    "description": "Failed checks in a row that make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms. The repeats follow within a minute or two whatever the frequency, so a higher number delays the alert little."
                 },
                 "tags": {
                     "type": "array",
@@ -902,13 +875,13 @@
                         "type": "string",
                         "maxLength": 30
                     },
-                    "description": "Labels of the monitor, up to 10, each up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. A tag filters list_monitors and picks the monitors a status page shows. Letter case is ignored, and a tag the account already has keeps its spelling. None by default."
+                    "description": "Up to 10 labels of up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. They filter list_monitors and pick the monitors of a status page. Letter case is ignored, a tag the account already has keeps its spelling. None by default."
                 },
                 "slowThreshold": {
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 60000,
-                    "description": "Alert when the target answers, but slower than this many milliseconds (50-60000). Three checks in a row over the limit make statusSummary WARNING with isSlow true and send a \"Slow response\" alert; three in a row within it end that with another alert. The time is the one get_stats_hourly reports: to the first byte for HTTP and API, the round trip for PING. 0 switches the alert off, which is the default."
+                    "description": "Alert when the answer takes longer than this many milliseconds (50-60000). Three slow checks in a row make statusSummary WARNING with isSlow true and send a \"Slow response\" alert; three within the limit end it with another alert. The time is the one of get_stats_hourly: to the first byte for HTTP and API, the round trip for PING. 0 (default) is off."
                 },
                 "maintenance": {
                     "type": "array",
@@ -922,15 +895,15 @@
                                     "once",
                                     "weekly"
                                 ],
-                                "description": "once: one window between from and until. weekly: a window that repeats on days at time for duration minutes."
+                                "description": "once: one window, from and until. weekly: repeats on days at time for duration minutes."
                             },
                             "from": {
                                 "type": "string",
-                                "description": "once: the start, a date with a time and an offset, for example 2027-01-10T02:00:00+00:00."
+                                "description": "once: the start with an offset, for example 2027-01-10T02:00:00+00:00."
                             },
                             "until": {
                                 "type": "string",
-                                "description": "once: the end in the same form, from 5 minutes to 31 days after the start."
+                                "description": "once: the end, 5 minutes to 31 days after the start."
                             },
                             "days": {
                                 "type": "array",
@@ -941,21 +914,21 @@
                                     "minimum": 1,
                                     "maximum": 7
                                 },
-                                "description": "weekly: the week days it starts on, 1 (Monday) to 7 (Sunday). All seven mean every day."
+                                "description": "weekly: the days it starts on, 1 (Monday) to 7 (Sunday)."
                             },
                             "time": {
                                 "type": "string",
-                                "description": "weekly: the start as HH:MM in the timezone, for example 02:00."
+                                "description": "weekly: the start, HH:MM in the timezone."
                             },
                             "duration": {
                                 "type": "integer",
                                 "minimum": 5,
                                 "maximum": 1380,
-                                "description": "weekly: the length in minutes, from 5 to 1380 (23 hours)."
+                                "description": "weekly: the length in minutes, 5 to 1380."
                             },
                             "timezone": {
                                 "type": "string",
-                                "description": "weekly: a name such as Europe/Kyiv or UTC. The window keeps its local hour when the clocks change."
+                                "description": "weekly: a name such as Europe/Kyiv or UTC; the local hour stays when the clocks change."
                             }
                         },
                         "required": [
@@ -963,7 +936,7 @@
                         ],
                         "additionalProperties": false
                     },
-                    "description": "Maintenance windows, up to 5: the time when the monitor is not checked. While a window is open the monitor stands paused with isInMaintenance true, sends no alerts, and that time counts as paused in the statistics; it is checked again by itself when the window ends. maintenanceFrom and maintenanceUntil in the answer are the window that is open or comes next, in UTC. A monitor paused by hand, before a window or while one is open, stays paused after the window. A one-time window that is already over is refused. None by default."
+                    "description": "Up to 5 windows when the monitor is not checked. While one is open the monitor is paused with isInMaintenance true, sends no alerts, and the time counts as paused in the statistics; the checks resume by themselves when it ends. maintenanceFrom and maintenanceUntil in the answer are the open or the next window, in UTC. A monitor paused by hand, before or during a window, stays paused after it. A one-time window that is already over is refused. None by default."
                 },
                 "settings": {
                     "description": "How the host is reached. Pass only what differs from the defaults.",
@@ -1000,7 +973,7 @@
             "properties": {
                 "id": {
                     "type": "integer",
-                    "description": "Monitor id, used by every other tool."
+                    "description": "Monitor id."
                 },
                 "name": {
                     "type": "string"
@@ -1009,20 +982,11 @@
                     "type": "string"
                 },
                 "type": {
-                    "type": "string",
-                    "enum": [
-                        "PING",
-                        "HTTP",
-                        "API",
-                        "SSL",
-                        "DOMAIN",
-                        "PORT",
-                        "HEARTBEAT"
-                    ]
+                    "type": "string"
                 },
                 "statusSummary": {
                     "type": "string",
-                    "description": "Current state: GOOD, WARNING, ERROR, PAUSED or PENDING. PENDING means no confirmed result yet: the first check usually runs within a minute or two of creation, and a monitor that fails from the start becomes ERROR only after several probes agree."
+                    "description": "GOOD, WARNING, ERROR, PAUSED or PENDING (no confirmed result yet, normal in the first minutes)."
                 },
                 "frequency": {
                     "type": "integer",
@@ -1055,7 +1019,7 @@
                 "name": {
                     "type": "string",
                     "maxLength": 50,
-                    "description": "Label shown in the dashboard and in alerts, up to 50 characters. Something recognisable months later beats the bare hostname."
+                    "description": "Label in the dashboard and in alerts, up to 50 characters: something recognisable months later."
                 },
                 "url": {
                     "type": "string",
@@ -1090,13 +1054,13 @@
                             "WEBHOOK"
                         ]
                     },
-                    "description": "Where alerts of this monitor go; WEB is the list in the dashboard. All four by default, an empty list silences the monitor. A channel also has to be on for the account, see get_notification_settings."
+                    "description": "Where alerts go; WEB is the list in the dashboard. All four by default, an empty list silences the monitor. A channel also has to be on for the account, see get_notification_settings."
                 },
                 "notifyAfterAttempts": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
-                    "description": "How many failed checks in a row make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms. The repeats follow at once, usually within a minute or two, whatever the frequency, so a higher number does not delay the alert by hours."
+                    "description": "Failed checks in a row that make the monitor down and send the alert (1-5, default 3). 1 is the fastest and the most prone to false alarms. The repeats follow within a minute or two whatever the frequency, so a higher number delays the alert little."
                 },
                 "tags": {
                     "type": "array",
@@ -1105,7 +1069,7 @@
                         "type": "string",
                         "maxLength": 30
                     },
-                    "description": "Labels of the monitor, up to 10, each up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. A tag filters list_monitors and picks the monitors a status page shows. Letter case is ignored, and a tag the account already has keeps its spelling. None by default."
+                    "description": "Up to 10 labels of up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. They filter list_monitors and pick the monitors of a status page. Letter case is ignored, a tag the account already has keeps its spelling. None by default."
                 },
                 "maintenance": {
                     "type": "array",
@@ -1119,15 +1083,15 @@
                                     "once",
                                     "weekly"
                                 ],
-                                "description": "once: one window between from and until. weekly: a window that repeats on days at time for duration minutes."
+                                "description": "once: one window, from and until. weekly: repeats on days at time for duration minutes."
                             },
                             "from": {
                                 "type": "string",
-                                "description": "once: the start, a date with a time and an offset, for example 2027-01-10T02:00:00+00:00."
+                                "description": "once: the start with an offset, for example 2027-01-10T02:00:00+00:00."
                             },
                             "until": {
                                 "type": "string",
-                                "description": "once: the end in the same form, from 5 minutes to 31 days after the start."
+                                "description": "once: the end, 5 minutes to 31 days after the start."
                             },
                             "days": {
                                 "type": "array",
@@ -1138,21 +1102,21 @@
                                     "minimum": 1,
                                     "maximum": 7
                                 },
-                                "description": "weekly: the week days it starts on, 1 (Monday) to 7 (Sunday). All seven mean every day."
+                                "description": "weekly: the days it starts on, 1 (Monday) to 7 (Sunday)."
                             },
                             "time": {
                                 "type": "string",
-                                "description": "weekly: the start as HH:MM in the timezone, for example 02:00."
+                                "description": "weekly: the start, HH:MM in the timezone."
                             },
                             "duration": {
                                 "type": "integer",
                                 "minimum": 5,
                                 "maximum": 1380,
-                                "description": "weekly: the length in minutes, from 5 to 1380 (23 hours)."
+                                "description": "weekly: the length in minutes, 5 to 1380."
                             },
                             "timezone": {
                                 "type": "string",
-                                "description": "weekly: a name such as Europe/Kyiv or UTC. The window keeps its local hour when the clocks change."
+                                "description": "weekly: a name such as Europe/Kyiv or UTC; the local hour stays when the clocks change."
                             }
                         },
                         "required": [
@@ -1160,7 +1124,7 @@
                         ],
                         "additionalProperties": false
                     },
-                    "description": "Maintenance windows, up to 5: the time when the monitor is not checked. While a window is open the monitor stands paused with isInMaintenance true, sends no alerts, and that time counts as paused in the statistics; it is checked again by itself when the window ends. maintenanceFrom and maintenanceUntil in the answer are the window that is open or comes next, in UTC. A monitor paused by hand, before a window or while one is open, stays paused after the window. A one-time window that is already over is refused. None by default."
+                    "description": "Up to 5 windows when the monitor is not checked. While one is open the monitor is paused with isInMaintenance true, sends no alerts, and the time counts as paused in the statistics; the checks resume by themselves when it ends. maintenanceFrom and maintenanceUntil in the answer are the open or the next window, in UTC. A monitor paused by hand, before or during a window, stays paused after it. A one-time window that is already over is refused. None by default."
                 },
                 "settings": {
                     "description": "How the host is reached. Pass only what differs from the defaults.",
@@ -1189,7 +1153,7 @@
             "properties": {
                 "id": {
                     "type": "integer",
-                    "description": "Monitor id, used by every other tool."
+                    "description": "Monitor id."
                 },
                 "name": {
                     "type": "string"
@@ -1198,20 +1162,11 @@
                     "type": "string"
                 },
                 "type": {
-                    "type": "string",
-                    "enum": [
-                        "PING",
-                        "HTTP",
-                        "API",
-                        "SSL",
-                        "DOMAIN",
-                        "PORT",
-                        "HEARTBEAT"
-                    ]
+                    "type": "string"
                 },
                 "statusSummary": {
                     "type": "string",
-                    "description": "Current state: GOOD, WARNING, ERROR, PAUSED or PENDING. PENDING means no confirmed result yet: the first check usually runs within a minute or two of creation, and a monitor that fails from the start becomes ERROR only after several probes agree."
+                    "description": "GOOD, WARNING, ERROR, PAUSED or PENDING (no confirmed result yet, normal in the first minutes)."
                 },
                 "frequency": {
                     "type": "integer",
@@ -1244,7 +1199,7 @@
                 "name": {
                     "type": "string",
                     "maxLength": 50,
-                    "description": "Label shown in the dashboard and in alerts, up to 50 characters. Something recognisable months later beats the bare hostname."
+                    "description": "Label in the dashboard and in alerts, up to 50 characters: something recognisable months later."
                 },
                 "url": {
                     "type": "string",
@@ -1265,7 +1220,7 @@
                             "WEBHOOK"
                         ]
                     },
-                    "description": "Where alerts of this monitor go; WEB is the list in the dashboard. All four by default, an empty list silences the monitor. A channel also has to be on for the account, see get_notification_settings."
+                    "description": "Where alerts go; WEB is the list in the dashboard. All four by default, an empty list silences the monitor. A channel also has to be on for the account, see get_notification_settings."
                 },
                 "tags": {
                     "type": "array",
@@ -1274,7 +1229,7 @@
                         "type": "string",
                         "maxLength": 30
                     },
-                    "description": "Labels of the monitor, up to 10, each up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. A tag filters list_monitors and picks the monitors a status page shows. Letter case is ignored, and a tag the account already has keeps its spelling. None by default."
+                    "description": "Up to 10 labels of up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. They filter list_monitors and pick the monitors of a status page. Letter case is ignored, a tag the account already has keeps its spelling. None by default."
                 },
                 "settings": {
                     "description": "How the certificate is checked and how early the alert comes.",
@@ -1282,7 +1237,7 @@
                     "properties": {
                         "isBasicSslCheck": {
                             "type": "boolean",
-                            "description": "True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services."
+                            "description": "True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or for another name is a WARNING. False is the strict check: all four are an ERROR, and an OCSP status that cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services."
                         },
                         "sslWarnDays": {
                             "type": "integer",
@@ -1305,7 +1260,7 @@
             "properties": {
                 "id": {
                     "type": "integer",
-                    "description": "Monitor id, used by every other tool."
+                    "description": "Monitor id."
                 },
                 "name": {
                     "type": "string"
@@ -1314,20 +1269,11 @@
                     "type": "string"
                 },
                 "type": {
-                    "type": "string",
-                    "enum": [
-                        "PING",
-                        "HTTP",
-                        "API",
-                        "SSL",
-                        "DOMAIN",
-                        "PORT",
-                        "HEARTBEAT"
-                    ]
+                    "type": "string"
                 },
                 "statusSummary": {
                     "type": "string",
-                    "description": "Current state: GOOD, WARNING, ERROR, PAUSED or PENDING. PENDING means no confirmed result yet: the first check usually runs within a minute or two of creation, and a monitor that fails from the start becomes ERROR only after several probes agree."
+                    "description": "GOOD, WARNING, ERROR, PAUSED or PENDING (no confirmed result yet, normal in the first minutes)."
                 },
                 "frequency": {
                     "type": "integer",
@@ -1360,7 +1306,7 @@
                 "name": {
                     "type": "string",
                     "maxLength": 50,
-                    "description": "Label shown in the dashboard and in alerts, up to 50 characters. Something recognisable months later beats the bare hostname."
+                    "description": "Label in the dashboard and in alerts, up to 50 characters: something recognisable months later."
                 },
                 "url": {
                     "type": "string",
@@ -1381,7 +1327,7 @@
                             "WEBHOOK"
                         ]
                     },
-                    "description": "Where alerts of this monitor go; WEB is the list in the dashboard. All four by default, an empty list silences the monitor. A channel also has to be on for the account, see get_notification_settings."
+                    "description": "Where alerts go; WEB is the list in the dashboard. All four by default, an empty list silences the monitor. A channel also has to be on for the account, see get_notification_settings."
                 },
                 "tags": {
                     "type": "array",
@@ -1390,7 +1336,7 @@
                         "type": "string",
                         "maxLength": 30
                     },
-                    "description": "Labels of the monitor, up to 10, each up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. A tag filters list_monitors and picks the monitors a status page shows. Letter case is ignored, and a tag the account already has keeps its spelling. None by default."
+                    "description": "Up to 10 labels of up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. They filter list_monitors and pick the monitors of a status page. Letter case is ignored, a tag the account already has keeps its spelling. None by default."
                 },
                 "settings": {
                     "description": "How early the alert comes.",
@@ -1417,7 +1363,7 @@
             "properties": {
                 "id": {
                     "type": "integer",
-                    "description": "Monitor id, used by every other tool."
+                    "description": "Monitor id."
                 },
                 "name": {
                     "type": "string"
@@ -1426,20 +1372,11 @@
                     "type": "string"
                 },
                 "type": {
-                    "type": "string",
-                    "enum": [
-                        "PING",
-                        "HTTP",
-                        "API",
-                        "SSL",
-                        "DOMAIN",
-                        "PORT",
-                        "HEARTBEAT"
-                    ]
+                    "type": "string"
                 },
                 "statusSummary": {
                     "type": "string",
-                    "description": "Current state: GOOD, WARNING, ERROR, PAUSED or PENDING. PENDING means no confirmed result yet: the first check usually runs within a minute or two of creation, and a monitor that fails from the start becomes ERROR only after several probes agree."
+                    "description": "GOOD, WARNING, ERROR, PAUSED or PENDING (no confirmed result yet, normal in the first minutes)."
                 },
                 "frequency": {
                     "type": "integer",
@@ -1472,7 +1409,7 @@
                 "name": {
                     "type": "string",
                     "maxLength": 50,
-                    "description": "Label shown in the dashboard and in alerts, up to 50 characters. Something recognisable months later beats the bare hostname."
+                    "description": "Label in the dashboard and in alerts, up to 50 characters: something recognisable months later."
                 },
                 "period": {
                     "type": "integer",
@@ -1501,7 +1438,7 @@
                             "WEBHOOK"
                         ]
                     },
-                    "description": "Where alerts of this monitor go; WEB is the list in the dashboard. All four by default, an empty list silences the monitor. A channel also has to be on for the account, see get_notification_settings."
+                    "description": "Where alerts go; WEB is the list in the dashboard. All four by default, an empty list silences the monitor. A channel also has to be on for the account, see get_notification_settings."
                 },
                 "tags": {
                     "type": "array",
@@ -1510,7 +1447,7 @@
                         "type": "string",
                         "maxLength": 30
                     },
-                    "description": "Labels of the monitor, up to 10, each up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. A tag filters list_monitors and picks the monitors a status page shows. Letter case is ignored, and a tag the account already has keeps its spelling. None by default."
+                    "description": "Up to 10 labels of up to 30 characters: letters, digits, spaces and . _ - : / # @ + &, starting with a letter or a digit. They filter list_monitors and pick the monitors of a status page. Letter case is ignored, a tag the account already has keeps its spelling. None by default."
                 }
             },
             "required": [
@@ -1523,7 +1460,7 @@
             "properties": {
                 "id": {
                     "type": "integer",
-                    "description": "Monitor id, used by every other tool."
+                    "description": "Monitor id."
                 },
                 "name": {
                     "type": "string"
@@ -1532,20 +1469,11 @@
                     "type": "string"
                 },
                 "type": {
-                    "type": "string",
-                    "enum": [
-                        "PING",
-                        "HTTP",
-                        "API",
-                        "SSL",
-                        "DOMAIN",
-                        "PORT",
-                        "HEARTBEAT"
-                    ]
+                    "type": "string"
                 },
                 "statusSummary": {
                     "type": "string",
-                    "description": "Current state: GOOD, WARNING, ERROR, PAUSED or PENDING. PENDING means no confirmed result yet: the first check usually runs within a minute or two of creation, and a monitor that fails from the start becomes ERROR only after several probes agree."
+                    "description": "GOOD, WARNING, ERROR, PAUSED or PENDING (no confirmed result yet, normal in the first minutes)."
                 },
                 "frequency": {
                     "type": "integer",
@@ -1604,7 +1532,7 @@
             "properties": {
                 "id": {
                     "type": "integer",
-                    "description": "Monitor id, used by every other tool."
+                    "description": "Monitor id."
                 },
                 "name": {
                     "type": "string"
@@ -1613,20 +1541,11 @@
                     "type": "string"
                 },
                 "type": {
-                    "type": "string",
-                    "enum": [
-                        "PING",
-                        "HTTP",
-                        "API",
-                        "SSL",
-                        "DOMAIN",
-                        "PORT",
-                        "HEARTBEAT"
-                    ]
+                    "type": "string"
                 },
                 "statusSummary": {
                     "type": "string",
-                    "description": "Current state: GOOD, WARNING, ERROR, PAUSED or PENDING. PENDING means no confirmed result yet: the first check usually runs within a minute or two of creation, and a monitor that fails from the start becomes ERROR only after several probes agree."
+                    "description": "GOOD, WARNING, ERROR, PAUSED or PENDING (no confirmed result yet, normal in the first minutes)."
                 },
                 "frequency": {
                     "type": "integer",
@@ -1729,15 +1648,15 @@
                                     "once",
                                     "weekly"
                                 ],
-                                "description": "once: one window between from and until. weekly: a window that repeats on days at time for duration minutes."
+                                "description": "once: one window, from and until. weekly: repeats on days at time for duration minutes."
                             },
                             "from": {
                                 "type": "string",
-                                "description": "once: the start, a date with a time and an offset, for example 2027-01-10T02:00:00+00:00."
+                                "description": "once: the start with an offset, for example 2027-01-10T02:00:00+00:00."
                             },
                             "until": {
                                 "type": "string",
-                                "description": "once: the end in the same form, from 5 minutes to 31 days after the start."
+                                "description": "once: the end, 5 minutes to 31 days after the start."
                             },
                             "days": {
                                 "type": "array",
@@ -1748,21 +1667,21 @@
                                     "minimum": 1,
                                     "maximum": 7
                                 },
-                                "description": "weekly: the week days it starts on, 1 (Monday) to 7 (Sunday). All seven mean every day."
+                                "description": "weekly: the days it starts on, 1 (Monday) to 7 (Sunday)."
                             },
                             "time": {
                                 "type": "string",
-                                "description": "weekly: the start as HH:MM in the timezone, for example 02:00."
+                                "description": "weekly: the start, HH:MM in the timezone."
                             },
                             "duration": {
                                 "type": "integer",
                                 "minimum": 5,
                                 "maximum": 1380,
-                                "description": "weekly: the length in minutes, from 5 to 1380 (23 hours)."
+                                "description": "weekly: the length in minutes, 5 to 1380."
                             },
                             "timezone": {
                                 "type": "string",
-                                "description": "weekly: a name such as Europe/Kyiv or UTC. The window keeps its local hour when the clocks change."
+                                "description": "weekly: a name such as Europe/Kyiv or UTC; the local hour stays when the clocks change."
                             }
                         },
                         "required": [
@@ -1869,7 +1788,7 @@
                                 ],
                                 "additionalProperties": false
                             },
-                            "description": "Extra request headers. The list replaces the one there is, so include the headers to keep, with \"[redacted]\" as the value to leave it as it is. An empty list removes them all."
+                            "description": "Extra request headers. The list replaces the one there is: include the headers to keep, with \"[redacted]\" for an unchanged value. An empty list removes them all."
                         },
                         "authUsername": {
                             "type": "string",
@@ -1901,11 +1820,11 @@
                         },
                         "isCheckSsl": {
                             "type": "boolean",
-                            "description": "HTTP and API monitors. Watch the certificate of an https address too, off by default. A bad certificate then also fails the check itself. When off, any certificate is accepted, also an expired one or one issued for another name."
+                            "description": "HTTP and API monitors. Watch the certificate of an https address too, off by default. A bad certificate then also fails the check itself. When off, any certificate is accepted."
                         },
                         "isBasicSslCheck": {
                             "type": "boolean",
-                            "description": "HTTP and API monitors with isCheckSsl, and SSL monitors. True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services. This is the verdict in sslInfo.status; on an HTTP or API monitor a certificate that is expired, self-signed, from an unknown authority or issued for another name also makes the check itself fail, in both modes."
+                            "description": "HTTP and API monitors with isCheckSsl, and SSL monitors. True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or for another name is a WARNING. False is the strict check: all four are an ERROR, and an OCSP status that cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services. This is sslInfo.status; on an HTTP or API monitor any of the four also makes the check itself fail, in both modes."
                         },
                         "isNotifySslExpire": {
                             "type": "boolean",
@@ -2004,7 +1923,7 @@
             "properties": {
                 "id": {
                     "type": "integer",
-                    "description": "Monitor id, used by every other tool."
+                    "description": "Monitor id."
                 },
                 "name": {
                     "type": "string"
@@ -2013,20 +1932,11 @@
                     "type": "string"
                 },
                 "type": {
-                    "type": "string",
-                    "enum": [
-                        "PING",
-                        "HTTP",
-                        "API",
-                        "SSL",
-                        "DOMAIN",
-                        "PORT",
-                        "HEARTBEAT"
-                    ]
+                    "type": "string"
                 },
                 "statusSummary": {
                     "type": "string",
-                    "description": "Current state: GOOD, WARNING, ERROR, PAUSED or PENDING. PENDING means no confirmed result yet: the first check usually runs within a minute or two of creation, and a monitor that fails from the start becomes ERROR only after several probes agree."
+                    "description": "GOOD, WARNING, ERROR, PAUSED or PENDING (no confirmed result yet, normal in the first minutes)."
                 },
                 "frequency": {
                     "type": "integer",
@@ -2124,15 +2034,15 @@
                                     "once",
                                     "weekly"
                                 ],
-                                "description": "once: one window between from and until. weekly: a window that repeats on days at time for duration minutes."
+                                "description": "once: one window, from and until. weekly: repeats on days at time for duration minutes."
                             },
                             "from": {
                                 "type": "string",
-                                "description": "once: the start, a date with a time and an offset, for example 2027-01-10T02:00:00+00:00."
+                                "description": "once: the start with an offset, for example 2027-01-10T02:00:00+00:00."
                             },
                             "until": {
                                 "type": "string",
-                                "description": "once: the end in the same form, from 5 minutes to 31 days after the start."
+                                "description": "once: the end, 5 minutes to 31 days after the start."
                             },
                             "days": {
                                 "type": "array",
@@ -2143,21 +2053,21 @@
                                     "minimum": 1,
                                     "maximum": 7
                                 },
-                                "description": "weekly: the week days it starts on, 1 (Monday) to 7 (Sunday). All seven mean every day."
+                                "description": "weekly: the days it starts on, 1 (Monday) to 7 (Sunday)."
                             },
                             "time": {
                                 "type": "string",
-                                "description": "weekly: the start as HH:MM in the timezone, for example 02:00."
+                                "description": "weekly: the start, HH:MM in the timezone."
                             },
                             "duration": {
                                 "type": "integer",
                                 "minimum": 5,
                                 "maximum": 1380,
-                                "description": "weekly: the length in minutes, from 5 to 1380 (23 hours)."
+                                "description": "weekly: the length in minutes, 5 to 1380."
                             },
                             "timezone": {
                                 "type": "string",
-                                "description": "weekly: a name such as Europe/Kyiv or UTC. The window keeps its local hour when the clocks change."
+                                "description": "weekly: a name such as Europe/Kyiv or UTC; the local hour stays when the clocks change."
                             }
                         },
                         "required": [
@@ -2234,7 +2144,7 @@
             "properties": {
                 "id": {
                     "type": "integer",
-                    "description": "Monitor id, used by every other tool."
+                    "description": "Monitor id."
                 },
                 "name": {
                     "type": "string"
@@ -2243,20 +2153,11 @@
                     "type": "string"
                 },
                 "type": {
-                    "type": "string",
-                    "enum": [
-                        "PING",
-                        "HTTP",
-                        "API",
-                        "SSL",
-                        "DOMAIN",
-                        "PORT",
-                        "HEARTBEAT"
-                    ]
+                    "type": "string"
                 },
                 "statusSummary": {
                     "type": "string",
-                    "description": "Current state: GOOD, WARNING, ERROR, PAUSED or PENDING. PENDING means no confirmed result yet: the first check usually runs within a minute or two of creation, and a monitor that fails from the start becomes ERROR only after several probes agree."
+                    "description": "GOOD, WARNING, ERROR, PAUSED or PENDING (no confirmed result yet, normal in the first minutes)."
                 },
                 "frequency": {
                     "type": "integer",
@@ -2302,7 +2203,7 @@
             "properties": {
                 "id": {
                     "type": "integer",
-                    "description": "Monitor id, used by every other tool."
+                    "description": "Monitor id."
                 },
                 "name": {
                     "type": "string"
@@ -2311,20 +2212,11 @@
                     "type": "string"
                 },
                 "type": {
-                    "type": "string",
-                    "enum": [
-                        "PING",
-                        "HTTP",
-                        "API",
-                        "SSL",
-                        "DOMAIN",
-                        "PORT",
-                        "HEARTBEAT"
-                    ]
+                    "type": "string"
                 },
                 "statusSummary": {
                     "type": "string",
-                    "description": "Current state: GOOD, WARNING, ERROR, PAUSED or PENDING. PENDING means no confirmed result yet: the first check usually runs within a minute or two of creation, and a monitor that fails from the start becomes ERROR only after several probes agree."
+                    "description": "GOOD, WARNING, ERROR, PAUSED or PENDING (no confirmed result yet, normal in the first minutes)."
                 },
                 "frequency": {
                     "type": "integer",
@@ -2410,7 +2302,7 @@
             "properties": {
                 "id": {
                     "type": "integer",
-                    "description": "Monitor id, used by every other tool."
+                    "description": "Monitor id."
                 },
                 "name": {
                     "type": "string"
@@ -2419,20 +2311,11 @@
                     "type": "string"
                 },
                 "type": {
-                    "type": "string",
-                    "enum": [
-                        "PING",
-                        "HTTP",
-                        "API",
-                        "SSL",
-                        "DOMAIN",
-                        "PORT",
-                        "HEARTBEAT"
-                    ]
+                    "type": "string"
                 },
                 "statusSummary": {
                     "type": "string",
-                    "description": "Current state: GOOD, WARNING, ERROR, PAUSED or PENDING. PENDING means no confirmed result yet: the first check usually runs within a minute or two of creation, and a monitor that fails from the start becomes ERROR only after several probes agree."
+                    "description": "GOOD, WARNING, ERROR, PAUSED or PENDING (no confirmed result yet, normal in the first minutes)."
                 },
                 "frequency": {
                     "type": "integer",
@@ -2520,7 +2403,7 @@
                         "integer",
                         "null"
                     ],
-                    "description": "Total across all pages, not just this one."
+                    "description": "Total across all pages."
                 }
             },
             "required": [
@@ -2755,7 +2638,7 @@
                         "integer",
                         "null"
                     ],
-                    "description": "Total across all pages, not just this one."
+                    "description": "Total across all pages."
                 }
             },
             "required": [
@@ -2816,7 +2699,7 @@
                         "integer",
                         "null"
                     ],
-                    "description": "Total across all pages, not just this one."
+                    "description": "Total across all pages."
                 }
             },
             "required": [
@@ -2877,7 +2760,7 @@
                         "integer",
                         "null"
                     ],
-                    "description": "Total across all pages, not just this one."
+                    "description": "Total across all pages."
                 }
             },
             "required": [
@@ -2960,7 +2843,7 @@
                         "integer",
                         "null"
                     ],
-                    "description": "Total across all pages, not just this one."
+                    "description": "Total across all pages."
                 }
             },
             "required": [
@@ -3093,7 +2976,7 @@
                 },
                 "emailConfirmed": {
                     "type": "boolean",
-                    "description": "Whether the login email of the account is confirmed; it says nothing about emailAddress, which needs no confirmation. False until the owner confirms the login email, and again after changing it. No alert or report is emailed while it is false, whatever emailAddress is."
+                    "description": "Whether the login email of the account is confirmed (emailAddress needs no confirmation). While it is false, no alert or report is emailed. A changed login email has to be confirmed again."
                 },
                 "telegramEnabled": {
                     "type": "boolean",
@@ -3111,11 +2994,11 @@
                         "object",
                         "null"
                     ],
-                    "description": "The webhook as update_webhook takes it, null when there is none. Its password, header values, a password in its url and the token of a Discord or Slack address are shown as \"[redacted]\"."
+                    "description": "As update_webhook takes it, null when there is none. Passwords, header values and the token of a Discord or Slack address are shown as \"[redacted]\"."
                 },
                 "weeklyReport": {
                     "type": "boolean",
-                    "description": "Uptime report by email every week. The reports go out also while emailEnabled is off."
+                    "description": "Uptime report by email every week, also while emailEnabled is off."
                 },
                 "monthlyReport": {
                     "type": "boolean"
@@ -3196,7 +3079,7 @@
                 },
                 "emailConfirmed": {
                     "type": "boolean",
-                    "description": "Whether the login email of the account is confirmed; it says nothing about emailAddress, which needs no confirmation. False until the owner confirms the login email, and again after changing it. No alert or report is emailed while it is false, whatever emailAddress is."
+                    "description": "Whether the login email of the account is confirmed (emailAddress needs no confirmation). While it is false, no alert or report is emailed. A changed login email has to be confirmed again."
                 },
                 "telegramEnabled": {
                     "type": "boolean",
@@ -3214,11 +3097,11 @@
                         "object",
                         "null"
                     ],
-                    "description": "The webhook as update_webhook takes it, null when there is none. Its password, header values, a password in its url and the token of a Discord or Slack address are shown as \"[redacted]\"."
+                    "description": "As update_webhook takes it, null when there is none. Passwords, header values and the token of a Discord or Slack address are shown as \"[redacted]\"."
                 },
                 "weeklyReport": {
                     "type": "boolean",
-                    "description": "Uptime report by email every week. The reports go out also while emailEnabled is off."
+                    "description": "Uptime report by email every week, also while emailEnabled is off."
                 },
                 "monthlyReport": {
                     "type": "boolean"
@@ -3324,7 +3207,7 @@
                         ],
                         "additionalProperties": false
                     },
-                    "description": "Extra request headers. The list replaces the one there is, so include the headers to keep, with \"[redacted]\" as the value to leave it as it is. An empty list removes them all."
+                    "description": "Extra request headers. The list replaces the one there is: include the headers to keep, with \"[redacted]\" for an unchanged value. An empty list removes them all."
                 },
                 "authUsername": {
                     "type": "string",
@@ -3366,7 +3249,7 @@
                 },
                 "emailConfirmed": {
                     "type": "boolean",
-                    "description": "Whether the login email of the account is confirmed; it says nothing about emailAddress, which needs no confirmation. False until the owner confirms the login email, and again after changing it. No alert or report is emailed while it is false, whatever emailAddress is."
+                    "description": "Whether the login email of the account is confirmed (emailAddress needs no confirmation). While it is false, no alert or report is emailed. A changed login email has to be confirmed again."
                 },
                 "telegramEnabled": {
                     "type": "boolean",
@@ -3384,11 +3267,11 @@
                         "object",
                         "null"
                     ],
-                    "description": "The webhook as update_webhook takes it, null when there is none. Its password, header values, a password in its url and the token of a Discord or Slack address are shown as \"[redacted]\"."
+                    "description": "As update_webhook takes it, null when there is none. Passwords, header values and the token of a Discord or Slack address are shown as \"[redacted]\"."
                 },
                 "weeklyReport": {
                     "type": "boolean",
-                    "description": "Uptime report by email every week. The reports go out also while emailEnabled is off."
+                    "description": "Uptime report by email every week, also while emailEnabled is off."
                 },
                 "monthlyReport": {
                     "type": "boolean"
@@ -3516,7 +3399,7 @@
                         "integer",
                         "null"
                     ],
-                    "description": "Total across all pages, not just this one."
+                    "description": "Total across all pages."
                 }
             },
             "required": [
