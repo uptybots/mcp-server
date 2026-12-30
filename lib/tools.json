@@ -186,7 +186,7 @@
     {
         "name": "create_http_monitor",
         "title": "Create HTTP monitor",
-        "description": "Watch a web page or endpoint over HTTP/HTTPS and treat an unexpected status code, a timeout or a connection failure as downtime. This is the right type for anything a browser would open. By default it asks with HEAD and expects 200, so a server that refuses HEAD (405) reads as down until settings.requestMethod is GET. Up to 3 redirects are followed, except from https to http, and the last answer is the one judged. Checks run from probes in several countries. A url that is already monitored is accepted again and gets a second monitor.",
+        "description": "Watch a web page or endpoint over HTTP/HTTPS and treat an unexpected status code, a timeout or a connection failure as downtime. This is the right type for anything a browser would open. By default it asks with HEAD and expects 200, so a server that refuses HEAD (405) reads as down until settings.requestMethod is GET. Up to 3 redirects are followed, except from https to http, and the last answer is the one judged. To catch a page that answers 200 but is broken, set settings.textContains to a text that is always on it, with requestMethod GET. Checks run from probes in several countries. A url that is already monitored is accepted again and gets a second monitor.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -408,6 +408,16 @@
                             "maxLength": 255,
                             "description": "Password for HTTP Basic authentication."
                         },
+                        "textContains": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "description": "A text the answer must contain: with a good status code but without this text the monitor is down, and the incident says so. Letter case, line breaks and, in JSON, spaces between the fields do not matter. It is looked for in the source of the page and in its visible text; what JavaScript adds later is not seen. Needs requestMethod GET or POST: the default HEAD brings no page."
+                        },
+                        "textNotContains": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "description": "A text the answer must not contain, for example Database error: when it is there, the monitor is down. On a page only the visible text is searched. The same rules as for textContains, and both can be set."
+                        },
                         "isAllowIp4": {
                             "type": "boolean",
                             "description": "Check over IPv4, on by default. IPv4 and IPv6 cannot both be off."
@@ -511,7 +521,7 @@
     {
         "name": "create_api_monitor",
         "title": "Create API monitor",
-        "description": "Watch a JSON or REST endpoint: by default a GET request that asks for JSON and expects status 200, with redirects not followed. The method, body, headers, token and expected codes are in settings, and so is the synthetic mode that creates, reads and deletes a record. Use it for health endpoints and any API whose failure would be invisible to a plain page check. Only the status code is judged, not the body, so an API that answers 200 with an error inside reads as up. For an ordinary web page, create_http_monitor is lighter and enough.",
+        "description": "Watch a JSON or REST endpoint: by default a GET request that asks for JSON and expects status 200, with redirects not followed. The method, body, headers, token and expected codes are in settings, and so is the synthetic mode that creates, reads and deletes a record. Use it for health endpoints and any API whose failure would be invisible to a plain page check. By default only the status code is judged, so an API that answers 200 with an error inside reads as up: set settings.textContains, for example \"status\":\"ok\", to judge the body too. For an ordinary web page, create_http_monitor is lighter and enough.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -729,6 +739,16 @@
                             "type": "string",
                             "maxLength": 1024,
                             "description": "Token for the \"Authorization: Bearer\" header, without the word Bearer. If a user name and password are set too, only the token is sent."
+                        },
+                        "textContains": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "description": "A text the answer must contain: with a good status code but without this text the monitor is down, and the incident says so. Letter case, line breaks and, in JSON, spaces between the fields do not matter. It is looked for in the source of the page and in its visible text; what JavaScript adds later is not seen. Needs SIMPLE mode and any requestMethod but HEAD. Example: \"status\":\"ok\"."
+                        },
+                        "textNotContains": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "description": "A text the answer must not contain, for example Database error: when it is there, the monitor is down. On a page only the visible text is searched. The same rules as for textContains, and both can be set."
                         },
                         "isAllowIp4": {
                             "type": "boolean",
@@ -1860,6 +1880,16 @@
                             "type": "string",
                             "maxLength": 255,
                             "description": "Password for HTTP Basic authentication. An empty text removes it."
+                        },
+                        "textContains": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "description": "HTTP and API monitors. A text the answer must contain: with a good status code but without this text the monitor is down, and the incident says so. Letter case, line breaks and, in JSON, spaces between the fields do not matter. It is looked for in the source of the page and in its visible text; what JavaScript adds later is not seen. HTTP monitors need requestMethod GET or POST for it, API monitors SIMPLE mode and any method but HEAD. An empty text removes it."
+                        },
+                        "textNotContains": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "description": "HTTP and API monitors. A text the answer must not contain, for example Database error: when it is there, the monitor is down. On a page only the visible text is searched. The same rules as for textContains, and both can be set. An empty text removes it."
                         },
                         "isAllowIp4": {
                             "type": "boolean",
