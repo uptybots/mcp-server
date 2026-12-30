@@ -197,7 +197,7 @@
                 },
                 "url": {
                     "type": "string",
-                    "description": "Full URL including scheme, for example https://example.com/health. A bare hostname is not accepted here; create_ping_monitor takes one."
+                    "description": "Full URL including scheme, for example https://example.com/health. A bare hostname is not accepted here; create_ping_monitor takes one. Only public addresses are checked: private and reserved ones, such as 192.168.0.1 or localhost, are refused."
                 },
                 "frequency": {
                     "type": "integer",
@@ -432,7 +432,7 @@
                         },
                         "isBasicSslCheck": {
                             "type": "boolean",
-                            "description": "With isCheckSsl, otherwise nothing is checked. True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services."
+                            "description": "With isCheckSsl, otherwise nothing is checked. True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services. This is the verdict in sslInfo.status; on an HTTP or API monitor a certificate that is expired, self-signed, from an unknown authority or issued for another name also makes the check itself fail, in both modes."
                         },
                         "isNotifySslExpire": {
                             "type": "boolean",
@@ -532,7 +532,7 @@
                 },
                 "url": {
                     "type": "string",
-                    "description": "Full endpoint URL including scheme, for example https://api.example.com/v1/status."
+                    "description": "Full endpoint URL including scheme, for example https://api.example.com/v1/status. Only public addresses are checked: private and reserved ones, such as 192.168.0.1 or localhost, are refused."
                 },
                 "frequency": {
                     "type": "integer",
@@ -764,7 +764,7 @@
                         },
                         "isBasicSslCheck": {
                             "type": "boolean",
-                            "description": "With isCheckSsl, otherwise nothing is checked. True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services."
+                            "description": "With isCheckSsl, otherwise nothing is checked. True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services. This is the verdict in sslInfo.status; on an HTTP or API monitor a certificate that is expired, self-signed, from an unknown authority or issued for another name also makes the check itself fail, in both modes."
                         },
                         "isNotifySslExpire": {
                             "type": "boolean",
@@ -864,7 +864,7 @@
                 },
                 "url": {
                     "type": "string",
-                    "description": "Hostname or IP address, with no scheme, for example example.com or 1.2.3.4. A port, example.com:443, is needed for pingProtocol TCP and not checked with ICMP."
+                    "description": "Hostname or IP address, with no scheme, for example example.com or 1.2.3.4. A port, example.com:443, is needed for pingProtocol TCP and not checked with ICMP. Only public addresses are checked: private and reserved ones, such as 192.168.0.1 or localhost, are refused."
                 },
                 "frequency": {
                     "type": "integer",
@@ -1059,7 +1059,7 @@
                 },
                 "url": {
                     "type": "string",
-                    "description": "Host and port separated by a colon, for example example.com:443 or 1.2.3.4:25565. The port is required; without it the monitor cannot be created."
+                    "description": "Host and port separated by a colon, for example example.com:443 or 1.2.3.4:25565. The port is required; without it the monitor cannot be created. Only public addresses are checked: private and reserved ones, such as 192.168.0.1 or localhost, are refused."
                 },
                 "protocol": {
                     "type": "string",
@@ -1067,7 +1067,7 @@
                         "TCP",
                         "UDP"
                     ],
-                    "description": "TCP is the default and fits most services, Minecraft Java and FiveM included. Use UDP for most other game servers and anything else that does not answer on TCP; on UDP the port counts as up only when the server actually replies."
+                    "description": "TCP is the default and fits most services, Minecraft Java and FiveM included. Use UDP for most other game servers, DNS and NTP. On UDP the port counts as up only when the server replies: port 53 is asked with a DNS query, port 123 with an NTP one, every other port with the status queries of game servers. A service that answers none of them, such as a VPN, reads as down."
                 },
                 "frequency": {
                     "type": "integer",
@@ -1905,7 +1905,7 @@
                         },
                         "isBasicSslCheck": {
                             "type": "boolean",
-                            "description": "HTTP and API monitors with isCheckSsl, and SSL monitors. True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services."
+                            "description": "HTTP and API monitors with isCheckSsl, and SSL monitors. True (default) is the basic check: an expired certificate is an ERROR; a self-signed one, one from an unknown authority or one issued for another name is a WARNING. False is the strict check: all of these are an ERROR, and a certificate whose OCSP status cannot be read is a WARNING, which is always so with Let's Encrypt and Google Trust Services. This is the verdict in sslInfo.status; on an HTTP or API monitor a certificate that is expired, self-signed, from an unknown authority or issued for another name also makes the check itself fail, in both modes."
                         },
                         "isNotifySslExpire": {
                             "type": "boolean",
@@ -3273,7 +3273,7 @@
     {
         "name": "update_webhook",
         "title": "Set up the webhook",
-        "description": "Create the webhook of the account or change it: the address called on an alert, the method, body, headers and the kinds of events. There is one webhook for all monitors, and only what is passed changes. With format DISCORD or SLACK the url is an incoming webhook of that chat and the message is written for it: the title and the text of the alert, coloured by its status; method, body, headers and login are then not used. With format CUSTOM the request is sent as set here: {{monitor.id}}, {{monitor.name}} and {{monitor.status}} in the url or the body are replaced with the values of the monitor; the status is OK, WARNING or ERROR, and INFO in a test. A new webhook sends nothing until webhookEnabled is on in update_notification_settings; send_test_notification tries it.",
+        "description": "Create the webhook of the account or change it: the address called on an alert, the method, body, headers and the kinds of events. There is one webhook for all monitors, and only what is passed changes. With format DISCORD or SLACK the url is an incoming webhook of that chat and the message is written for it: the title and the text of the alert, coloured by its status; method, body, headers and login are then not used. With format CUSTOM the request is sent as set here: {{monitor.id}}, {{monitor.name}} and {{monitor.status}} in the url or the body are replaced with the values of the monitor, percent-encoded in the url and escaped for JSON in the body; the status is OK, WARNING or ERROR, and INFO in a test. A new webhook sends nothing until webhookEnabled is on in update_notification_settings; send_test_notification tries it.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -3289,7 +3289,7 @@
                 "url": {
                     "type": "string",
                     "maxLength": 261,
-                    "description": "Address to call, starting with http:// or https://. Required for a new webhook. A password in it and the token of a Discord or Slack address are shown as \"[redacted]\", which keeps the stored one when it is sent back."
+                    "description": "Address to call, starting with http:// or https://, a public one. Required for a new webhook. A password in it and the token of a Discord or Slack address are shown as \"[redacted]\", which keeps the stored one when it is sent back."
                 },
                 "requestMethod": {
                     "type": "string",

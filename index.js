@@ -73,7 +73,10 @@ server.server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
     // structuredContent; the text block stays for clients older than 2025-06-18, which know nothing else.
     return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }], structuredContent: data };
   } catch (e) {
-    return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+    // The rules of the settings are shared by the tools that create a monitor and the one that changes it
+    const creates = tool.name.startsWith('create_') || tool.name === 'duplicate_monitor';
+    const message = creates ? e.message.replace('Nothing was changed.', 'Nothing was created.') : e.message;
+    return { content: [{ type: 'text', text: `Error: ${message}` }], isError: true };
   }
 });
 
